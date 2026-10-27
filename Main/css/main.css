@@ -1,0 +1,871 @@
+html, body, #cesiumContainer {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #020812;
+    font-family: "Microsoft YaHei", Arial, sans-serif;
+}
+#cesiumContainer { position: absolute; inset: 0; }
+button { font-family: "Microsoft YaHei", Arial, sans-serif; }
+.cesium-viewer-bottom, .cesium-viewer-animationContainer, .cesium-viewer-timelineContainer { display: none !important; }
+
+/* 前端标题栏 */
+#systemHeader {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 78px;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    box-sizing: border-box;
+    color: #dceeff;
+    pointer-events: none;
+    background: linear-gradient(90deg, rgba(5,14,30,0.96), rgba(8,22,42,0.88) 48%, rgba(5,14,30,0.96));
+    border-bottom: 1px solid rgba(79,195,247,0.24);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+}
+#systemHeader::before,
+#systemHeader::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 220px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(113,215,255,0.9), transparent);
+}
+#systemHeader::before { left: 36px; }
+#systemHeader::after { right: 36px; }
+.system-brand {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    pointer-events: auto;
+}
+.brand-orbit {
+    width: 32px;
+    height: 32px;
+    border: 1px solid rgba(115,215,255,0.8);
+    border-radius: 50%;
+    position: relative;
+    box-shadow: 0 0 18px rgba(79,195,247,0.45), inset 0 0 12px rgba(79,195,247,0.18);
+}
+.brand-orbit::before,
+.brand-orbit::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 42px;
+    height: 12px;
+    border: 1px solid rgba(115,215,255,0.58);
+    border-radius: 50%;
+    transform: translate(-50%, -50%) rotate(-32deg);
+}
+.brand-orbit::after { transform: translate(-50%, -50%) rotate(32deg); }
+.brand-copy { display: flex; flex-direction: column; gap: 4px; }
+.brand-copy strong {
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #edf8ff;
+    text-shadow: 0 0 16px rgba(79,195,247,0.45);
+}
+.brand-copy span {
+    font-size: 11px;
+    letter-spacing: 1.6px;
+    color: rgba(172,210,234,0.72);
+    text-transform: uppercase;
+}
+.header-centerline {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 34%;
+    height: 18px;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    opacity: 0.75;
+}
+.header-centerline span {
+    height: 1px;
+    flex: 1;
+    background: linear-gradient(90deg, transparent, rgba(79,195,247,0.55), transparent);
+}
+.header-centerline span:nth-child(2) {
+    flex: 0 0 70px;
+    height: 4px;
+    border-top: 1px solid rgba(79,195,247,0.58);
+    border-bottom: 1px solid rgba(79,195,247,0.35);
+    background: transparent;
+}
+
+/* 右上角控制栏 */
+#topRightBar {
+    position: absolute;
+    top: 18px;
+    right: 24px;
+    z-index: 1210;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    color: #dceeff;
+    pointer-events: none;
+}
+#satCountBadge { display: none; }
+.trb-btns { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.trb-btns button {
+    height: 34px;
+    padding: 0 12px;
+    color: #c8d9e8;
+    background: rgba(12,31,56,0.78);
+    border: 1px solid rgba(79,195,247,0.18);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+#btnFetchKeepTrack {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 112px;
+}
+#btnFetchKeepTrack.loading {
+    color: #81d4fa;
+    border-color: rgba(129,212,250,0.52);
+    background: rgba(15,48,84,0.9);
+}
+#btnFetchKeepTrack.loading .kt-icon {
+    animation: ktSpin 1s linear infinite;
+}
+@keyframes ktSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+#btnToggleMode { display: inline-flex; align-items: center; gap: 5px; }
+#btnToggleMode .toggle-icon { font-size: 14px; line-height: 1; }
+#btnToggleMode .toggle-label { font-size: 12px; }
+.trb-btns .header-map-control {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    left: auto !important;
+    bottom: auto !important;
+    margin: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+.trb-btns .cesium-baseLayerPicker,
+.trb-btns .cesium-sceneModePicker-wrapper {
+    height: 34px;
+}
+.trb-btns .cesium-button,
+.trb-btns .cesium-toolbar-button {
+    width: 34px;
+    height: 34px;
+    border-radius: 4px;
+    background: rgba(12,31,56,0.78);
+    border: 1px solid rgba(79,195,247,0.18);
+}
+.trb-btns .cesium-button:hover,
+.trb-btns .cesium-toolbar-button:hover {
+    background: rgba(79,195,247,0.18);
+    border-color: rgba(79,195,247,0.45);
+}
+.trb-btns .cesium-baseLayerPicker-dropDown,
+.trb-btns .cesium-sceneModePicker-dropDown {
+    top: 38px;
+    right: 0;
+    z-index: 1300;
+}
+.trb-btns .header-map-control input {
+    width: 220px;
+    height: 34px;
+    border-radius: 4px;
+    border-color: rgba(79,195,247,0.18) !important;
+    background: rgba(12,31,56,0.78) !important;
+}
+.trb-btns button:hover {
+    background: rgba(79,195,247,0.18);
+    border-color: rgba(79,195,247,0.45);
+    color: #e2e8f0;
+}
+
+/* 通用面板 */
+.statusPanel {
+    width: 300px;
+    background: rgba(14, 16, 26, 0.94);
+    border: 1px solid rgba(79,195,247,0.2);
+    border-radius: 8px;
+    font-family: "Microsoft YaHei", sans-serif;
+    color: #b0b8c4;
+    overflow: hidden;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.5);
+}
+.statusPanel .sp-header {
+    padding: 10px 14px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #e2e8f0;
+    background: linear-gradient(180deg, rgba(30,40,60,0.9) 0%, rgba(20,26,40,0.9) 100%);
+    border-bottom: 1px solid rgba(79,195,247,0.2);
+    letter-spacing: 2px;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.statusPanel .sp-header .sp-header-btns {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+}
+.statusPanel .sp-header .sp-header-btns button {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #aaa;
+    font-size: 15px;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 4px;
+    transition: all 0.15s;
+    line-height: 1;
+}
+.statusPanel .sp-header .sp-header-btns button:hover {
+    border-color: rgba(79,195,247,0.5);
+    color: #4fc3f7;
+    background: rgba(79,195,247,0.15);
+}
+.statusPanel .sp-body { padding: 6px 0; }
+.sp-empty { text-align: center; color: #555; padding: 10px 0 !important; }
+
+/* 右侧卫星控制抽屉：固定、不可移动、离开后收起 */
+#satControlRail {
+    position: fixed;
+    top: 126px;
+    right: 0;
+    bottom: 26px;
+    z-index: 1600;
+    width: 328px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 12px 0 16px;
+    box-sizing: border-box;
+    transform: translateX(328px);
+    transition: transform 0.24s ease;
+    will-change: transform;
+    pointer-events: auto;
+}
+#satControlRail:hover,
+#satControlRail:focus-within {
+    transform: translateX(0);
+}
+#satControlRail .sat-control-handle {
+    position: absolute;
+    left: -28px;
+    top: 96px;
+    width: 28px;
+    min-height: 118px;
+    padding: 12px 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    letter-spacing: 3px;
+    color: #dceeff;
+    font-size: 13px;
+    font-weight: 700;
+    background: linear-gradient(180deg, rgba(12,31,56,0.96), rgba(6,18,34,0.96));
+    border: 1px solid rgba(79,195,247,0.34);
+    border-right: none;
+    border-radius: 8px 0 0 8px;
+    box-shadow: -4px 0 16px rgba(0,0,0,0.36);
+    user-select: none;
+    cursor: default;
+}
+#satControlRail .statusPanel {
+    width: auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    cursor: default;
+}
+#satTypeListPanel,
+#constellationPanel {
+    position: static;
+    z-index: auto;
+    max-height: none;
+    overflow: hidden;
+}
+#satTypeListPanel { flex: 1.08 1 0; }
+#constellationPanel { flex: 1 1 0; }
+#satTypeListPanel .sp-body,
+#constellationPanel .sp-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 2px 0;
+}
+#satTypeListPanel .sp-body::-webkit-scrollbar,
+#constellationPanel .sp-body::-webkit-scrollbar { width: 5px; }
+#satTypeListPanel .sp-body::-webkit-scrollbar-track,
+#constellationPanel .sp-body::-webkit-scrollbar-track { background: transparent; }
+#satTypeListPanel .sp-body::-webkit-scrollbar-thumb,
+#constellationPanel .sp-body::-webkit-scrollbar-thumb {
+    background: rgba(79,195,247,0.2);
+    border-radius: 3px;
+}
+#satTypeListPanel .sp-body::-webkit-scrollbar-thumb:hover,
+#constellationPanel .sp-body::-webkit-scrollbar-thumb:hover { background: rgba(79,195,247,0.4); }
+/* 卫星类型/星座列表行 */
+.stl-row {
+    display: flex;
+    align-items: center;
+    padding: 9px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    transition: background 0.12s, opacity 0.2s;
+}
+.stl-row:hover { background: rgba(79,195,247,0.05); }
+.stl-row.stl-hidden { opacity: 0.4; }
+.stl-color {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 8px;
+    border: 1px solid rgba(255,255,255,0.3);
+}
+.stl-name {
+    flex: 1;
+    color: #b0b8c4;
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.stl-toggle {
+    flex-shrink: 0;
+    background: none;
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #666;
+    font-size: 15px;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 4px;
+    margin-left: 6px;
+    transition: all 0.15s;
+    line-height: 1;
+    font-family: "Microsoft YaHei", sans-serif;
+}
+.stl-toggle:hover { border-color: rgba(79,195,247,0.4); color: #aaa; }
+.stl-toggle.active { border-color: rgba(79,195,247,0.4); color: #4fc3f7; }
+
+/* ── 右侧详情面板 ── */
+#detailPanel {
+    position: absolute; top: 92px; right: 16px; z-index: 1000;
+    width: 520px; max-height: calc(100% - 260px);
+    background: rgba(14, 16, 26, 0.94);
+    border: 1px solid rgba(79, 195, 247, 0.2); border-radius: 8px;
+    overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.5);
+    backface-visibility: hidden;
+}
+#detailPanel .detail-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(79,195,247,0.2);
+    background: linear-gradient(180deg, rgba(30,40,60,0.9) 0%, rgba(20,26,40,0.9) 100%);
+    cursor: move; user-select: none;
+}
+#detailPanel .detail-header span {
+    color: #e2e8f0; font-size: 16px; font-weight: 700;
+    font-family: "Microsoft YaHei", sans-serif;
+    letter-spacing: 2px;
+}
+#detailPanel .detail-header button {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+    color: #aaa; font-size: 15px; cursor: pointer;
+    padding: 4px 10px; border-radius: 4px;
+    transition: all 0.15s; line-height: 1;
+}
+#detailPanel .detail-header button:hover {
+    border-color: rgba(79,195,247,0.5); color: #4fc3f7;
+    background: rgba(79,195,247,0.15);
+}
+#detailPanel .detail-header #detailUntrack {
+    font-size: 14px; color: #4fc3f7; margin-right: 4px;
+}
+#detailPanel .detail-header #detailUntrack:hover {
+    color: #fff; background: rgba(79,195,247,0.2);
+}
+#detailPanel pre {
+    margin: 0; padding: 12px 14px; overflow-y: auto; flex: 1;
+    color: #ccc; font-size: 15px; font-family: "Consolas", monospace;
+    white-space: pre-wrap; word-break: break-all; line-height: 1.6;
+}
+#detailPanel .detail-table { width: 100%; border-collapse: collapse; margin: 0; }
+#detailPanel .detail-table td {
+    padding: 5px 12px; font-size: 15px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    color: #ccc;
+}
+#detailPanel .detail-table .dt-label {
+    width: 100px; color: #888; font-weight: 500; white-space: nowrap;
+}
+#detailPanel .detail-table .dt-value {
+    color: #ddd; font-family: "Consolas", monospace;
+}
+#detailPanel .detail-table .detail-section td {
+    color: #4fc3f7; font-weight: bold; padding-top: 8px;
+    border-bottom-color: rgba(79,195,247,0.2);
+}
+
+/* ── 左侧标绘管理面板 ── */
+#plotManagerPanel {
+    position: absolute; left: 16px; top: 180px;
+    width: 260px; max-height: calc(100vh - 200px);
+    background: rgba(12, 12, 22, 0.96);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 6px; z-index: 1000;
+    display: flex; flex-direction: column;
+    font-family: "Microsoft YaHei", sans-serif;
+    font-size: 16px; color: #ccc;
+    overflow: hidden;
+    backface-visibility: hidden;
+}
+#plotManagerPanel .pm-header {
+    padding: 10px 14px; font-size: 16px; font-weight: bold;
+    color: #e0e0e0; border-bottom: 1px solid rgba(255,255,255,0.06);
+    letter-spacing: 1px;
+}
+#plotManagerPanel .pm-body { flex: 1; overflow-y: auto; padding: 2px 0; min-height: 0; }
+#plotManagerPanel .pm-empty { text-align: center; color: #555; padding: 20px 0; font-size: 13px; }
+#plotManagerPanel .pm-cat {
+    padding: 6px 12px 3px 12px; font-size: 13px; color: #777;
+    font-weight: bold; letter-spacing: 0.5px;
+    border-bottom: 1px solid rgba(255,255,255,0.03); margin-top: 2px;
+}
+#plotManagerPanel .pm-cat:first-child { margin-top: 0; }
+#plotManagerPanel .pm-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 12px 5px 8px;
+    cursor: default; transition: background 0.12s;
+}
+#plotManagerPanel .pm-item:hover { background: rgba(255,255,255,0.04); }
+#plotManagerPanel .pm-item input[type="checkbox"] {
+    flex-shrink: 0; width: 15px; height: 15px; cursor: pointer;
+    accent-color: #4fc3f7;
+}
+#plotManagerPanel .pm-item .pm-color {
+    flex-shrink: 0; width: 12px; height: 12px;
+    border-radius: 50%; border: 1px solid rgba(255,255,255,0.25);
+    cursor: pointer; transition: transform 0.15s, border-color 0.15s;
+}
+#plotManagerPanel .pm-item .pm-color:hover { transform: scale(1.4); border-color: #fff; }
+#plotManagerPanel .pm-item .pm-name {
+    flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: #bbb; font-size: 13px;
+}
+#plotManagerPanel .pm-item .pm-del {
+    flex-shrink: 0; background: none; border: none; color: #555;
+    cursor: pointer; font-size: 12px; padding: 2px; border-radius: 2px;
+    opacity: 0; transition: opacity 0.15s;
+}
+#plotManagerPanel .pm-item:hover .pm-del { opacity: 1; }
+#plotManagerPanel .pm-item .pm-del:hover { color: #ef5350; }
+
+/* ── 标绘属性对话框 ── */
+.pm-props-overlay {
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99999;
+    background: rgba(0,0,0,0.55);
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Microsoft YaHei", sans-serif;
+    pointer-events: none;
+}
+.pm-props-overlay > * { pointer-events: auto; }
+.pm-props-dialog {
+    background: rgba(28, 30, 38, 0.97);
+    border: 1px solid rgba(79, 195, 247, 0.3);
+    border-radius: 10px; padding: 0;
+    width: 320px; max-width: 90vw;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+    overflow: hidden;
+}
+.pm-pp-header {
+    padding: 14px 18px; font-size: 15px; font-weight: bold;
+    color: #e0e0e0; border-bottom: 1px solid rgba(255,255,255,0.06);
+    letter-spacing: 1px; text-align: center;
+}
+.pm-pp-body { padding: 16px 18px; }
+.pm-pp-label { display: block; font-size: 12px; color: #888; margin-bottom: 6px; letter-spacing: 0.5px; }
+.pm-pp-input {
+    width: 100%; box-sizing: border-box;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px; padding: 8px 10px; margin-bottom: 14px;
+    color: #ddd; font-size: 14px; outline: none;
+    font-family: "Microsoft YaHei", sans-serif; transition: border-color 0.2s;
+}
+.pm-pp-input:focus { border-color: #4fc3f7; }
+.pm-pp-swatches { display: flex; flex-wrap: wrap; }
+.pm-pp-swatch {
+    width: 32px; height: 32px; border-radius: 50%;
+    cursor: pointer; border: 2px solid transparent;
+    margin: 5px; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.08) inset;
+}
+.pm-pp-swatch:hover { transform: scale(1.2); border-color: #fff; box-shadow: 0 0 10px rgba(255,255,255,0.25); }
+.pm-pp-swatch.active { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.5); }
+.pm-pp-footer {
+    display: flex; justify-content: flex-end;
+    padding: 12px 18px; border-top: 1px solid rgba(255,255,255,0.06);
+}
+.pm-pp-btn {
+    padding: 7px 22px; border-radius: 6px; border: none;
+    font-size: 13px; cursor: pointer; font-family: "Microsoft YaHei", sans-serif;
+    transition: background 0.2s;
+}
+.pm-pp-btn + .pm-pp-btn { margin-left: 8px; }
+.pm-pp-cancel { background: rgba(255,255,255,0.08); color: #aaa; }
+.pm-pp-cancel:hover { background: rgba(255,255,255,0.15); }
+.pm-pp-ok { background: #4fc3f7; color: #111; }
+.pm-pp-ok:hover { background: #66d0fb; }
+
+/* ── Toast ── */
+.app-toast {
+    position: fixed; top: 92px; left: 50%; transform: translateX(-50%);
+    z-index: 99999; padding: 12px 28px; border-radius: 8px;
+    font-size: 16px; font-family: "Microsoft YaHei", sans-serif;
+    white-space: pre-line; text-align: center;
+    pointer-events: none; user-select: none;
+    animation: toastIn 0.3s ease-out, toastOut 0.4s ease-in 3.1s forwards;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    max-width: 520px;
+}
+.toast-info    { background: rgba(30,60,90,0.92);  color: #4fc3f7; border: 1px solid rgba(79,195,247,0.4); }
+.toast-success { background: rgba(20,60,20,0.92);  color: #66bb6a; border: 1px solid rgba(102,187,106,0.4); }
+.toast-warn    { background: rgba(60,40,15,0.92);  color: #ffaa00; border: 1px solid rgba(255,170,0,0.4); }
+.toast-error   { background: rgba(60,15,15,0.92);  color: #ef5350; border: 1px solid rgba(239,83,80,0.4); }
+@keyframes toastIn {
+    from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+@keyframes toastOut {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+}
+
+/* ── 回放控制面板 ── */
+#replayPanel {
+    display: none;
+    position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
+    z-index: 9999; width: 420px;
+    background: rgba(20, 22, 28, 0.94);
+    border: 1px solid rgba(79, 195, 247, 0.3); border-radius: 10px;
+    padding: 12px 16px;
+    font-family: "Microsoft YaHei", sans-serif;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+}
+#replayPanel .rp-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+}
+#replayPanel .rp-header span { color: #4fc3f7; font-size: 16px; font-weight: bold; }
+#replayPanel .rp-header button {
+    padding: 5px 14px; border-radius: 5px; border: 1px solid #3a3a4a;
+    background: #252535; color: #ccc; cursor: pointer; font-size: 15px;
+    font-family: inherit; transition: all 0.2s;
+}
+#replayPanel .rp-header button:hover { background: #333345; }
+#rpBtnPause { color: #ffaa00 !important; border-color: #6d5200 !important; }
+#rpBtnPause:hover { background: #3a2a00 !important; }
+#rpBtnStop  { color: #ef5350 !important; border-color: #6d2020 !important; }
+#rpBtnStop:hover  { background: #3a1515 !important; }
+#replayPanel .rp-progress-wrap { cursor: pointer; padding: 4px 0; }
+#replayPanel .rp-track {
+    width: 100%; height: 10px; background: #333;
+    border-radius: 5px; overflow: hidden; position: relative;
+}
+#replayPanel .rp-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #4fc3f7, #81c784);
+    border-radius: 5px; transition: width 0.15s ease-out;
+    pointer-events: none;
+}
+#replayPanel .rp-thumb {
+    position: absolute; top: -4px; width: 18px; height: 18px;
+    background: #fff; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    pointer-events: none; transform: translateX(-50%); left: 0%;
+    transition: left 0.15s ease-out;
+}
+#replayPanel .rp-info { color: #888; font-size: 11px; text-align: center; margin-top: 4px; }
+
+/* ── 右侧工具栏 + 抽屉 ── */
+#rightToolbar {
+    position: absolute; top: 100px; right: 0; z-index: 2000;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 6px 4px;
+    background: rgba(20,22,28,0.9);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-right: none; border-radius: 8px 0 0 8px;
+}
+#rightToolbar .rtb-btn {
+    width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; cursor: pointer; border-radius: 6px;
+    background: transparent; transition: all 0.2s;
+    position: relative;
+}
+#rightToolbar .rtb-btn:hover,
+#rightToolbar .rtb-btn.active { background: rgba(79,195,247,0.2); }
+
+.right-drawer {
+    position: absolute; top: 100px; right: 48px; z-index: 1999;
+    width: 260px; max-height: calc(100% - 300px);
+    background: rgba(20,22,28,0.95);
+    border: 1px solid rgba(79,195,247,0.25); border-right: none;
+    border-radius: 10px 0 0 10px;
+    transform: translateX(348px);
+    transition: transform 0.3s ease;
+    will-change: transform;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+}
+.right-drawer.open { transform: translateX(0); }
+.right-drawer .drawer-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px;
+    background: rgba(30,32,38,0.95);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.right-drawer .drawer-header span { color: #4fc3f7; font-size: 15px; font-weight: bold; }
+.right-drawer .drawer-header button {
+    background: none; border: none; color: #888; font-size: 16px;
+    cursor: pointer; padding: 2px 6px; border-radius: 4px;
+}
+.right-drawer .drawer-header button:hover { color: #fff; background: rgba(255,255,255,0.1); }
+.right-drawer .drawer-body { padding: 8px; overflow-y: auto; flex: 1; }
+
+.plot-tool {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; margin: 2px 0; border-radius: 6px;
+    cursor: pointer; color: #ccc; font-size: 15px;
+    transition: all 0.15s;
+}
+.plot-tool:hover { background: rgba(79,195,247,0.15); color: #fff; }
+.plot-tool .pt-icon { font-size: 16px; width: 22px; text-align: center; }
+.plot-divider { border: none; border-top: 1px solid rgba(255,255,255,0.06); margin: 4px 0; }
+
+/* ── AI 地球助手 ── */
+.ai-chat-panel {
+    position: fixed;
+    right: 24px;
+    bottom: 28px;
+    z-index: 2400;
+    width: 360px;
+    font-family: "Microsoft YaHei", Arial, sans-serif;
+    color: #dceeff;
+    pointer-events: none;
+}
+.ai-chat-toggle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    height: 42px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid rgba(79,195,247,0.42);
+    border-radius: 22px;
+    background: linear-gradient(135deg, rgba(20,72,115,0.94), rgba(9,25,48,0.96));
+    color: #e9f7ff;
+    box-shadow: 0 6px 22px rgba(0,0,0,0.45), 0 0 18px rgba(79,195,247,0.22);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: transform 0.16s, border-color 0.16s, background 0.16s;
+}
+.ai-chat-toggle:hover {
+    transform: translateY(-1px);
+    border-color: rgba(129,212,250,0.82);
+    background: linear-gradient(135deg, rgba(32,96,148,0.96), rgba(11,34,64,0.98));
+}
+.ai-chat-toggle-icon {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: #06121f;
+    background: #81d4fa;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0;
+}
+.ai-chat-card {
+    position: absolute;
+    right: 0;
+    bottom: 54px;
+    width: 360px;
+    height: 430px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+    pointer-events: none;
+    border: 1px solid rgba(79,195,247,0.28);
+    border-radius: 14px;
+    background: rgba(9, 18, 33, 0.96);
+    box-shadow: 0 12px 34px rgba(0,0,0,0.58), inset 0 1px 0 rgba(255,255,255,0.04);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.ai-chat-panel.open .ai-chat-card {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+.ai-chat-panel.open .ai-chat-toggle { display: none; }
+.ai-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 14px;
+    background: linear-gradient(180deg, rgba(26,48,76,0.96), rgba(14,28,48,0.96));
+    border-bottom: 1px solid rgba(79,195,247,0.18);
+}
+.ai-chat-header strong {
+    display: block;
+    font-size: 15px;
+    color: #f0fbff;
+    letter-spacing: 1px;
+}
+.ai-chat-header span {
+    display: block;
+    margin-top: 3px;
+    font-size: 11px;
+    color: rgba(188,220,240,0.68);
+}
+.ai-chat-header button {
+    width: 28px;
+    height: 28px;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 7px;
+    color: #9fb6c8;
+    background: rgba(255,255,255,0.04);
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+}
+.ai-chat-header button:hover {
+    color: #fff;
+    border-color: rgba(79,195,247,0.42);
+    background: rgba(79,195,247,0.14);
+}
+.ai-chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px 12px;
+    background: radial-gradient(circle at top right, rgba(79,195,247,0.08), transparent 42%);
+}
+.ai-msg {
+    display: flex;
+    margin-bottom: 10px;
+}
+.ai-msg-user { justify-content: flex-end; }
+.ai-msg-assistant,
+.ai-msg-system { justify-content: flex-start; }
+.ai-msg-bubble {
+    max-width: 82%;
+    padding: 9px 11px;
+    border-radius: 11px;
+    font-size: 13px;
+    line-height: 1.55;
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+.ai-msg-user .ai-msg-bubble {
+    color: #06121f;
+    background: linear-gradient(135deg, #81d4fa, #4fc3f7);
+    border-bottom-right-radius: 3px;
+}
+.ai-msg-assistant .ai-msg-bubble {
+    color: #d8ebf7;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-bottom-left-radius: 3px;
+}
+.ai-msg-system .ai-msg-bubble {
+    color: #a8c7d9;
+    background: rgba(79,195,247,0.08);
+    border: 1px solid rgba(79,195,247,0.12);
+    border-bottom-left-radius: 3px;
+}
+.ai-chat-input-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+    border-top: 1px solid rgba(79,195,247,0.16);
+    background: rgba(7,14,26,0.96);
+}
+.ai-chat-input-row textarea {
+    flex: 1;
+    resize: none;
+    min-height: 42px;
+    max-height: 88px;
+    padding: 9px 10px;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 9px;
+    outline: none;
+    color: #e8f5ff;
+    background: rgba(255,255,255,0.055);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.ai-chat-input-row textarea:focus {
+    border-color: rgba(79,195,247,0.55);
+    box-shadow: 0 0 0 2px rgba(79,195,247,0.12);
+}
+.ai-chat-input-row textarea:disabled { opacity: 0.7; cursor: wait; }
+.ai-chat-input-row button {
+    width: 68px;
+    border: 1px solid rgba(79,195,247,0.32);
+    border-radius: 9px;
+    color: #06121f;
+    background: #81d4fa;
+    cursor: pointer;
+    font-weight: 700;
+}
+.ai-chat-input-row button:hover:not(:disabled) { background: #a5e4ff; }
+.ai-chat-input-row button:disabled {
+    color: #8da5b5;
+    background: rgba(255,255,255,0.08);
+    cursor: wait;
+}
+@media (max-width: 640px) {
+    .ai-chat-panel {
+        left: 12px;
+        right: 12px;
+        bottom: 18px;
+        width: auto;
+    }
+    .ai-chat-card { width: 100%; height: 420px; }
+}
+
+

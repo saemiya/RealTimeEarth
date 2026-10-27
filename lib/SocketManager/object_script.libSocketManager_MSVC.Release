@@ -1,0 +1,15 @@
+CREATE Release_MSVC\libSocketManager_MSVC.a
+ADDMOD Release_MSVC\obj\iniconfig.o
+ADDMOD Release_MSVC\obj\tcpclient.o
+ADDMOD Release_MSVC\obj\TCPServer.o
+ADDMOD Release_MSVC\obj\UdpSocket.o
+ADDMOD Release_MSVC\obj\UdpPcapReceiver.o
+ADDMOD Release_MSVC\obj\socketmanager.o
+ADDMOD Release_MSVC\obj\udprawfilewriter.o
+ADDMOD Release_MSVC\obj\moc_UdpSocket.o
+ADDMOD Release_MSVC\obj\moc_UdpPcapReceiver.o
+ADDMOD Release_MSVC\obj\moc_tcpclient.o
+ADDMOD Release_MSVC\obj\moc_TCPServer.o
+ADDMOD Release_MSVC\obj\moc_socketmanager.o
+ADDMOD Release_MSVC\obj\moc_udprawfilewriter.o
+SAVE

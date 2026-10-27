@@ -1,0 +1,56 @@
+#ifndef HTTPSERVER_H
+#define HTTPSERVER_H
+
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QDateTime>
+#include <QDebug>
+#include <QDir>
+#include <QHash>
+
+class AiChatService;
+
+class HttpServer : public QTcpServer
+{
+    Q_OBJECT
+
+public:
+    explicit HttpServer(QObject *parent = nullptr);
+    void start(quint16 port = 9090);
+    void setStaticRootDir(const QString &dirPath);
+    void setSatelliteDb(QHash<int, QJsonObject> *db) { m_satelliteDb = db; }
+
+    void setOmmFilePath(const QString &path);
+    QByteArray ommCache() const { return m_ommCache; }
+
+signals:
+    void keepTrackFetchRequested();
+
+protected:
+    void incomingConnection(qintptr socketDescriptor) override;
+
+private:
+    void handleRequest(QTcpSocket *socket, const QByteArray &requestData);
+    void handlePostData(QTcpSocket *socket, const QString &body);
+    void handlePing(QTcpSocket *socket);
+    void handleClear(QTcpSocket *socket);
+    void handleSatelliteQuery(QTcpSocket *socket, const QString &queryString);
+    void handleSatelliteBatch(QTcpSocket *socket, const QString &body);
+    void handleCatalog(QTcpSocket *socket);
+    void handleKeepTrackFetch(QTcpSocket *socket);
+    void handleAiChat(QTcpSocket *socket, const QString &body);
+    void sendResponse(QTcpSocket *socket, int statusCode, const QJsonObject &json, bool isCors);
+    void sendMission(QTcpSocket *socket, int statusCode, const QJsonObject &json);
+    void serveStaticFile(QTcpSocket *socket, const QString &path);
+    QString getMimeType(const QString &filePath);
+
+    QString m_staticRoot;
+    QByteArray m_ommCache;
+    QHash<int, QJsonObject> *m_satelliteDb = nullptr;
+    AiChatService *m_aiChatService = nullptr;
+};
+
+#endif // HTTPSERVER_H

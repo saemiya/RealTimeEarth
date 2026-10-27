@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cesium Radar — 辐射源定位</title>
+
+    <script>
+        window.CESIUM_BASE_URL = "http://127.0.0.1:9090/node_modules/cesium/Build/Cesium/";
+    </script>
+    <script src="http://127.0.0.1:9090/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+    <script>
+        Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1MzFkY2VhOC1mZjZjLTRmMjgtOWVhYi1iYTU4MGZlZjc3MjciLCJpZCI6NDM5Nzk4LCJzdWIiOiJFbWl5YSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiI5MDkxIiwiaWF0IjoxNzgyMjk5NDM4fQ.qoDbXimMp880U8NpcZnnE4UylyWi2401rdsGH5ipGAc";
+    </script>
+    <link rel="stylesheet" href="http://127.0.0.1:9090/node_modules/cesium/Build/Cesium/Widgets/widgets.css" />
+
+    <style>
+        html, body, #cesiumContainer {
+            width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden;
+            background: #000;
+        }
+        #info {
+            position: absolute; top: 12px; left: 12px;
+            color: #38bdf8; font-size: 13px; font-family: Microsoft YaHei, sans-serif;
+            background: rgba(11,16,32,0.85); padding: 6px 14px;
+            border: 1px solid #1e293b; border-radius: 6px; pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="cesiumContainer"></div>
+    <div id="info">辐射源：等待数据...</div>
+
+    <script>
+        var viewer = new Cesium.Viewer("cesiumContainer", {
+            imageryProvider: false,
+            terrainProvider: new Cesium.EllipsoidTerrainProvider(),
+            animation: false,
+            baseLayerPicker: true,
+            fullscreenButton: false,
+            geocoder: false,
+            homeButton: true,
+            infoBox: false,
+            sceneModePicker: true,
+            selectionIndicator: false,
+            timeline: false,
+            navigationHelpButton: false,
+            skyAtmosphere: false,
+            shouldAnimate: true,
+        });
+
+        viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+            url: "https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}&key=f240e4a399ded40295118aa6db3d78fd",
+            subdomains: ["1","2","3","4"],
+            maximumLevel: 18,
+        }));
+
+        window.CesiumViewer = viewer;
+        console.log("[Radar] 地球就绪");
+    </script>
+
+    <script src="js/cesium_radar.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+CREATE Debug\libSocketManagerd.a
+ADDMOD Debug\obj\iniconfig.o
+ADDMOD Debug\obj\tcpclient.o
+ADDMOD Debug\obj\TCPServer.o
+ADDMOD Debug\obj\UdpSocket.o
+ADDMOD Debug\obj\UdpPcapReceiver.o
+ADDMOD Debug\obj\socketmanager.o
+ADDMOD Debug\obj\udprawfilewriter.o
+ADDMOD Debug\obj\moc_UdpSocket.o
+ADDMOD Debug\obj\moc_UdpPcapReceiver.o
+ADDMOD Debug\obj\moc_tcpclient.o
+ADDMOD Debug\obj\moc_TCPServer.o
+ADDMOD Debug\obj\moc_socketmanager.o
+ADDMOD Debug\obj\moc_udprawfilewriter.o
+SAVE

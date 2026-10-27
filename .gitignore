@@ -1,0 +1,63 @@
+# Qt Creator and qmake generated files
+*.pro.user*
+*.autosave
+.qmake.cache
+.qmake.stash
+.qmake.super
+Makefile
+Makefile.*
+
+# Build and deployment output
+Debug/
+debug/
+Release/
+release/
+Debug_MSVC/
+Release_MSVC/
+build/
+build-*/
+out/
+*.obj
+*.o
+*.pdb
+*.idb
+*.ilk
+*.exp
+*.tlog
+*.lastbuildstate
+*.dll
+*.exe
+/Plugin/GisServer/GisServer.lib
+/Plugin/Ground/GroundPlugin.lib
+/Plugin/OperationsCtrl/OperationsCtrl.lib
+
+# Node dependencies (restore with npm ci in Main/)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Runtime data and logs
+Log/
+logs/
+*.log
+*.tmp
+*.temp
+
+# Local credentials and environment settings
+/Main/Config/IniConfig.ini
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editor and operating system files
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

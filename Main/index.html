@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>卫星控制与 AI 助手</title>
+
+    <script>
+        window.CESIUM_BASE_URL = "/node_modules/cesium/Build/Cesium/";
+    </script>
+    <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+    <script>
+        Cesium.Ion.defaultAccessToken = undefined;
+        Cesium.Ion.defaultServer = new Cesium.Resource({ url: "http://ion-disabled.localhost/" });
+        console.log("[index] Cesium Ion disabled; offline mode ready");
+    </script>
+    <link rel="stylesheet" href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css" />
+    <!-- 先加载原有控件样式，再加载卫星态势主题覆盖层。 -->
+    <link rel="stylesheet" href="/css/main.css?v=23" />
+    <link rel="stylesheet" href="/css/mission-shell.css?v=6" />
+</head>
+<body>
+    <div id="cesiumContainer"></div>
+
+    <!-- 顶栏和左侧目录是页面导航；卫星数据由下方脚本接入。 -->
+    <header id="systemHeader" aria-label="卫星控制导航">
+        <div class="system-brand">
+            <span class="brand-orbit" aria-hidden="true">✦</span>
+            <div class="brand-copy">
+                <strong>卫星控制</strong>
+                <span>SATELLITE COMMAND</span>
+            </div>
+        </div>
+        <label class="mission-global-search" for="missionGlobalSearch">
+            <span aria-hidden="true">⌕</span>
+            <input id="missionGlobalSearch" type="search" placeholder="搜索卫星 / NORAD ID" autocomplete="off" />
+        </label>
+        <nav class="mission-nav" aria-label="工作区">
+            <button type="button" data-workspace="overview" onclick="App.missionSetWorkspace('overview')">▣ <span>主控</span></button>
+            <button type="button" class="active" data-workspace="situation" onclick="App.missionSetWorkspace('situation')">◉ <span>卫星态势</span></button>
+            <button type="button" data-workspace="assistant" onclick="App.missionSetWorkspace('assistant')">✦ <span>AI 助手</span></button>
+        </nav>
+        <div class="mission-header-status"><span class="live-dot"></span><span>实时态势</span></div>
+    </header>
+
+    <div id="mapQuickTools" aria-label="地图快捷工具">
+        <button id="btnToggleSatelliteRail" class="active" type="button" title="隐藏关注目标 · 卫星" aria-label="显示或隐藏关注目标 · 卫星" aria-controls="satControlRail" aria-expanded="true" onclick="App.missionToggleSatelliteRail()">▥</button>
+        <button type="button" title="卫星类型" onclick="App.missionSetListTab('types')">▤</button>
+        <button type="button" title="星座控制" onclick="App.missionSetListTab('constellations')">▦</button>
+        <button type="button" title="标绘工具" onclick="App.toggleDrawer('plot')">✎</button>
+    </div>
+
+    <div id="missionMapStatus" aria-label="地图状态">
+        <span class="live-dot"></span><span>卫星态势地图</span>
+        <span class="map-status-divider"></span>
+        <span id="missionMapMode">在线影像</span>
+    </div>
+
+    <div id="topInfoBar">
+        <span id="mouseCoords">&#32463;&#24230;: ---.------&deg;  &#32428;&#24230;: ---.------&deg;</span>
+        <span class="info-divider">|</span>
+        <span class="info-item" id="scaleRatio">&#27604;&#20363;&#23610;: 1:---</span>
+        <span class="info-item" id="cameraHeight">&#39640;&#24230;: ---</span>
+        <span class="info-divider">|</span>
+        <span class="scale-visual">
+            <canvas id="scaleCanvas" width="100" height="12"></canvas>
+            <span class="scale-label" id="scaleLabel">---</span>
+        </span>
+    </div>
+
+    <div id="topRightBar">
+        <div id="satCountBadge">
+            <span class="scb-icon">&#128752;</span>
+            <span class="scb-total" id="scbTotal">0</span>
+            <span class="scb-divider">/</span>
+            <span class="scb-active" id="scbActive">0</span>
+            <span class="scb-suffix">&#36816;&#34892;&#20013;</span>
+        </div>
+        <div class="trb-btns">
+            <button id="btnFetchKeepTrack" title="KeepTrack &#23454;&#26102;&#21355;&#26143;&#25968;&#25454;" onclick="App.fetchKeepTrackRealtime()"><span class="kt-icon">&#10227;</span><span class="kt-label">&#33719;&#21462;&#23454;&#26102;&#25968;&#25454;</span></button>
+            <button id="btnToggleMode" title="&#20999;&#25442;&#22312;&#32447;/&#31163;&#32447;&#24213;&#22270;" onclick="App.toggleMapMode()">
+                <span class="toggle-icon">&#128225;</span>
+                <span class="toggle-label">&#31163;&#32447;</span>
+            </button>
+            <input type="file" id="ommFileInput" accept=".omm,.txt,.csv" style="display:none" onchange="App.importOmmFile(event)" />
+            <button id="btnImportOmm" title="&#19978;&#20256; OMM &#21355;&#26143;&#30446;&#24405;&#25991;&#20214;" onclick="document.getElementById('ommFileInput').click()">&#128229; OMM&#19978;&#20256;</button>
+            <button id="btnToggleMotion" title="&#21355;&#26143;&#36816;&#21160;: &#20851;" onclick="App.toggleSatMotionUI()" style="background:#303036;color:#888;">&#128752; &#36816;&#21160;</button>
+            <button id="btnResetView" title="&#24674;&#22797;&#40664;&#35748;&#35270;&#35282;" onclick="App.resetCameraView()">&#8962; &#22797;&#20301;</button>
+        </div>
+    </div>
+
+    <div id="satControlRail" aria-label="satellite visibility controls">
+        <div class="sat-control-handle" aria-hidden="true">卫星控制</div>
+        <div class="rail-title"><span>← 关注目标 · 卫星</span><div class="rail-title-actions"><span class="rail-title-count" id="satListCount">0</span><button class="panel-close" type="button" title="关闭关注目标 · 卫星" aria-label="关闭关注目标 · 卫星" onclick="App.missionToggleSatelliteRail(false)">×</button></div></div>
+        <div class="rail-tabs" role="tablist" aria-label="卫星目录视图">
+            <button class="active" data-list-tab="targets" type="button" onclick="App.missionSetListTab('targets')">目标</button>
+            <button data-list-tab="types" type="button" onclick="App.missionSetListTab('types')">类型</button>
+            <button data-list-tab="constellations" type="button" onclick="App.missionSetListTab('constellations')">星座</button>
+        </div>
+        <div id="satelliteListPanel" class="statusPanel rail-tab-panel active">
+            <div class="sat-list-search">
+                <span aria-hidden="true">⌕</span>
+                <input id="satListSearch" type="search" placeholder="名称或 NORAD ID" autocomplete="off" />
+                <select id="satListType" aria-label="筛选卫星类型"><option value="">全部</option></select>
+            </div>
+            <div class="sat-list-meta"><span>当前目标</span><span id="satListShown">0 条</span></div>
+            <div class="sat-list-body" id="satelliteListBody"><div class="sat-list-empty">暂无卫星数据<br><small>导入 OMM 或获取实时数据</small></div></div>
+            <div class="sat-list-footer"><span class="live-dot"></span><span id="satListFooter">等待数据接入</span></div>
+        </div>
+        <div id="satTypeListPanel" class="statusPanel rail-tab-panel">
+            <div class="sp-header">
+                <span>&#21355;&#26143;&#31867;&#22411;&#25511;&#21046;</span>
+                <div class="sp-header-btns">
+                    <button id="btnToggleAllSat" onclick="App.toggleAllSatTypes()" title="&#20840;&#37096;&#26174;&#31034;/&#38544;&#34255;">&#128065;</button>
+                </div>
+            </div>
+            <div class="sp-body" id="satTypeListBody">
+                <div class="sp-empty">&#26242;&#26080;&#21355;&#26143;&#31867;&#22411;</div>
+            </div>
+        </div>
+
+        <div id="constellationPanel" class="statusPanel rail-tab-panel">
+            <div class="sp-header">
+                <span>&#26143;&#24231;&#25511;&#21046;</span>
+                <div class="sp-header-btns">
+                    <button id="btnToggleAllCon" onclick="App.toggleAllConstellations()" title="&#20840;&#37096;&#26174;&#31034;/&#38544;&#34255;">&#128065;</button>
+                </div>
+            </div>
+            <div class="sp-body" id="constellationBody">
+                <div class="sp-empty">&#26242;&#26080;&#26143;&#24231;&#25968;&#25454;</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="plotManagerPanel" style="display:none;">
+        <div class="pm-header"><span>&#26631;&#32472;</span></div>
+        <div class="pm-body" id="plotMgrList">
+            <div class="pm-empty">&#26242;&#26080;&#26631;&#32472;</div>
+        </div>
+    </div>
+
+    <!-- 未选择目标时显示总览，选中卫星后由 missionShell.js 切换为 detailPanel。 -->
+    <div id="overviewPanel" class="mission-detail-card">
+        <div class="overview-head"><span class="live-dot"></span><strong>卫星控制总览</strong><span class="overview-status">实时</span><button class="panel-close" type="button" title="关闭卫星控制总览" aria-label="关闭卫星控制总览" onclick="App.missionToggleInfoPanel(false)">×</button></div>
+        <div class="overview-orbit-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit-planet"></span><span class="orbit-satellite">✦</span></div>
+        <div class="overview-intro"><strong>等待选定卫星</strong><span>从左侧目录选择目标，查看轨道与运行信息</span></div>
+        <div class="overview-stats">
+            <div><small>当前目标</small><strong id="ovTotal">0</strong></div>
+            <div><small>实时更新</small><strong id="ovActive">0</strong></div>
+            <div><small>轨道计算</small><strong>SGP4</strong></div>
+            <div><small>数据服务</small><strong id="ovConnection">待连接</strong></div>
+        </div>
+        <div class="overview-actions"><button type="button" onclick="App.fetchKeepTrackRealtime()">获取实时数据</button><button type="button" onclick="App.missionSetWorkspace('assistant')">询问 AI 助手</button></div>
+    </div>
+
+    <div id="detailPanel" class="mission-detail-card" style="display:none;">
+        <div class="detail-header">
+            <span id="detailTitle">&#30446;&#26631;&#35814;&#24773;</span>
+            <button id="detailUntrack" onclick="App.untrackAndResetCamera()" title="&#21462;&#28040;&#36319;&#38543;&#24182;&#37325;&#32622;&#38236;&#22836;">&#21462;&#28040;&#36319;&#38543;</button>
+            <button id="detailClose" onclick="App.closeDetail()">&#10005;</button>
+        </div>
+        <pre id="detailContent"></pre>
+    </div>
+
+    <div id="replayPanel" style="display:none;">
+        <div class="rp-header">
+            <span id="rpSpeedLabel">1x</span>
+            <button id="rpBtnPause" onclick="App.replayPause()">&#26242;&#20572;</button>
+            <button id="rpBtnStop" onclick="App.replayStop()">&#20572;&#27490;</button>
+        </div>
+        <div class="rp-progress-wrap" id="rpProgressWrap"
+             onmousedown="App.replaySeekStart(event)"
+             onmousemove="App.replaySeekMove(event)"
+             onmouseup="App.replaySeekEnd(event)"
+             onmouseleave="App.replaySeekEnd(event)">
+            <div class="rp-track">
+                <div class="rp-fill" id="rpFill"></div>
+                <div class="rp-thumb" id="rpThumb"></div>
+            </div>
+        </div>
+        <div class="rp-info" id="rpInfo">0 / 0</div>
+    </div>
+
+    <div id="rightToolbar">
+        <button id="btnToggleInfoPanel" class="rtb-btn panel-toggle active" type="button" title="隐藏卫星信息面板" aria-label="显示或隐藏卫星信息面板" aria-controls="overviewPanel detailPanel" aria-expanded="true" onclick="App.missionToggleInfoPanel()">▣</button>
+        <div class="rtb-btn" data-drawer="plot" title="标绘工具" onclick="App.toggleDrawer('plot')">✎</div>
+        <div class="rtb-btn" data-drawer="milplot" title="军标态势" onclick="App.toggleDrawer('milplot')">⌁</div>
+        <div class="rtb-btn rtb-ai" title="AI 助手" onclick="App.missionSetWorkspace('assistant')">✦</div>
+        <div id="sceneModeControlSlot" class="rtb-scene-mode" aria-label="切换 2D 或 3D 地球"></div>
+        <button id="btnGlobeRotation" class="rtb-btn active" type="button" title="关闭地球旋转" aria-label="关闭地球旋转" aria-pressed="true" onclick="App.toggleGlobeRotation()">⟳</button>
+    </div>
+
+    <div id="missionTimeline" aria-label="实时态势时间轴">
+        <div class="timeline-top"><span id="missionClock">--:--:--</span><span class="timeline-live"><span class="live-dot"></span> 实时 UTC+8</span><span class="timeline-caption">卫星轨道 · 实时态势</span></div>
+        <div class="timeline-track"><span class="timeline-track-fill"></span><span class="timeline-track-dot"></span></div>
+        <div class="timeline-ticks"><span id="timelineStart">--:--</span><span></span><span id="timelineMiddle">--:--</span><span></span><span id="timelineEnd">--:--</span></div>
+    </div>
+
+    <div id="drawerPlot" class="right-drawer">
+        <div class="drawer-header">
+            <span>&#9998; &#26631;&#32472;&#24037;&#20855;</span>
+            <button onclick="App.toggleDrawer('plot')">&#10005;</button>
+        </div>
+        <div class="drawer-body">
+            <div class="plot-tool" onclick="App.startMapTool('flyTo')"><span class="pt-icon">&#8982;</span> &#39134;&#21040;&#27492;&#22788;</div>
+            <div class="plot-tool" onclick="App.startMapTool('measure')"><span class="pt-icon">&#128207;</span> &#27979;&#37327;&#36317;&#31163;</div>
+            <div class="plot-tool" onclick="App.startMapTool('measureArea')"><span class="pt-icon">&#9635;</span> &#27979;&#37327;&#38754;&#31215;</div>
+            <div class="plot-tool" onclick="App.startMapTool('copyCoords')"><span class="pt-icon">&#128203;</span> &#22797;&#21046;&#22352;&#26631;</div>
+            <hr class="plot-divider">
+            <div class="plot-tool" onclick="App.startPlot('point')"><span class="pt-icon">&#9679;</span> &#28155;&#21152;&#28857;&#26631;&#35760;</div>
+            <div class="plot-tool" onclick="App.startPlot('polyline')"><span class="pt-icon">&#9586;</span> &#32472;&#21046;&#25240;&#32447;</div>
+            <div class="plot-tool" onclick="App.startPlot('polygon')"><span class="pt-icon">&#11040;</span> &#32472;&#21046;&#22810;&#36793;&#24418;</div>
+            <div class="plot-tool" onclick="App.startPlot('circle')"><span class="pt-icon">&#9711;</span> &#32472;&#21046;&#22278;&#24418;</div>
+            <div class="plot-tool" onclick="App.startPlot('label')"><span class="pt-icon">T</span> &#28155;&#21152;&#25991;&#23383;&#26631;&#31614;</div>
+            <hr class="plot-divider">
+            <div class="plot-tool" onclick="App.plotMgr.downloadJSON()" style="color:#4fc3f7;"><span class="pt-icon">&#128190;</span> &#20445;&#23384;&#24403;&#21069;&#28857;&#36857;</div>
+            <div class="plot-tool" onclick="App.plotMgr.importFromFile()" style="color:#66bb6a;"><span class="pt-icon">&#128229;</span> &#23548;&#20837;&#28857;&#36857;</div>
+            <div class="plot-tool" onclick="App.plotMgr.clearAll()" style="color:#ef5350;"><span class="pt-icon">&#9003;</span> &#28165;&#31354;&#20840;&#37096;&#26631;&#32472;</div>
+        </div>
+    </div>
+
+    <div id="drawerMilplot" class="right-drawer">
+        <div class="drawer-header">
+            <span>&#9876; &#20891;&#26631;&#24577;&#21183;</span>
+            <button onclick="App.toggleDrawer('milplot')">&#10005;</button>
+        </div>
+        <div class="drawer-body">
+            <div class="plot-tool" onclick="App.startMilPlot('FineArrow')"><span class="pt-icon">&#8594;</span> &#30452;&#31661;&#22836;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('AttackArrow')"><span class="pt-icon">&#10148;</span> &#36827;&#25915;&#31661;&#22836;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('DoubleArrow')"><span class="pt-icon">&#8644;</span> &#21452;&#31661;&#22836;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('StraightArrow')"><span class="pt-icon">&#8594;</span> &#32454;&#30452;&#31661;&#22836;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('CurvedArrow')"><span class="pt-icon">&#10549;</span> &#26354;&#32447;&#31661;&#22836;</div>
+            <hr class="plot-divider">
+            <div class="plot-tool" onclick="App.startMilPlot('SquadCombat')"><span class="pt-icon">&#9658;</span> &#20998;&#38431;&#25112;&#26007;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('AssaultDirection')"><span class="pt-icon">&#9654;</span> &#31361;&#20987;&#26041;&#21521;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('Sector')"><span class="pt-icon">&#9719;</span> &#25159;&#24418;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('Lune')"><span class="pt-icon">&#9686;</span> &#21322;&#26376;&#24418;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('Polygon')"><span class="pt-icon">&#11040;</span> &#22810;&#36793;&#24418;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('Circle')"><span class="pt-icon">&#9711;</span> &#22278;&#24418;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('Ellipse')"><span class="pt-icon">&#11093;</span> &#26925;&#22278;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('Triangle')"><span class="pt-icon">&#9651;</span> &#19977;&#35282;&#24418;</div>
+            <hr class="plot-divider">
+            <div class="plot-tool" onclick="App.startMilPlot('FreehandLine')"><span class="pt-icon">&#9998;</span> &#33258;&#30001;&#32447;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('FreehandPolygon')"><span class="pt-icon">&#9998;</span> &#33258;&#30001;&#38754;</div>
+            <div class="plot-tool" onclick="App.startMilPlot('Curve')"><span class="pt-icon">&#12316;</span> &#26354;&#32447;</div>
+        </div>
+    </div>
+
+    <div id="aiChatPanel" class="ai-chat-panel" aria-label="AI 地球控制助手">
+        <button id="aiChatToggle" class="ai-chat-toggle" type="button" onclick="App.toggleAiChat()">
+            <span class="ai-chat-toggle-icon">AI</span>
+            <span>AI 助手</span>
+        </button>
+        <div class="ai-chat-card">
+            <div class="ai-chat-header">
+                <div>
+                    <strong>AI 卫星助手</strong>
+                    <span>位置跳转 / 卫星跟随 / 过境预测</span>
+                </div>
+                <button type="button" onclick="App.toggleAiChat()" title="收起">×</button>
+            </div>
+            <div id="aiChatMessages" class="ai-chat-messages">
+                <div class="ai-msg ai-msg-system">
+                    <div class="ai-msg-bubble">可以输入：“跳转到北京”、“跟随 NORAD 25544”、“跟随 ISS”、“取消跟随”。</div>
+                </div>
+            </div>
+            <div class="ai-chat-input-row">
+                <textarea id="aiChatInput" rows="2" placeholder="输入地图控制指令，例如：跟随 ISS"></textarea>
+                <button id="aiChatSend" type="button">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 按依赖顺序加载：地图与目标能力先初始化，missionShell 最后绑定界面状态。 -->
+    <script src="/js/mapConfig.js?v=18"></script>
+    <script>
+        var _prevModule = window.module;
+        var _prevExports = window.exports;
+        window.module = undefined;
+        window.exports = undefined;
+    </script>
+    <script src="/js/CesiumPlot.umd.js?v=1"></script>
+    <script>
+        window.module = _prevModule;
+        window.exports = _prevExports;
+        if (!window.CesiumPlot && typeof CesiumPlot !== 'undefined') {
+            window.CesiumPlot = CesiumPlot;
+        }
+        console.log("[index] CesiumPlot final:", typeof window.CesiumPlot, window.CesiumPlot ? 'OK' : 'NULL');
+    </script>
+    <script src="/js/PlotManager.js?v=1"></script>
+    <script src="/js/sgp4.js?v=1"></script>
+    <script src="/js/targetPlot.js?v=21"></script>
+    <script src="/js/targetManager.js?v=17"></script>
+    <script src="/js/ommImporter.js?v=2"></script>
+    <script src="/js/keepTrackRealtime.js?v=1"></script>
+    <script src="/js/websocket.js?v=17"></script>
+    <script src="/js/app.js?v=10"></script>
+    <script src="/js/aiChat.js?v=1"></script>
+    <script src="/js/missionShell.js?v=3"></script>
+</body>
+</html>

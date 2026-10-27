@@ -1,0 +1,15 @@
+CREATE Release\libSocketManager.a
+ADDMOD Release\obj\iniconfig.o
+ADDMOD Release\obj\tcpclient.o
+ADDMOD Release\obj\TCPServer.o
+ADDMOD Release\obj\UdpSocket.o
+ADDMOD Release\obj\UdpPcapReceiver.o
+ADDMOD Release\obj\socketmanager.o
+ADDMOD Release\obj\udprawfilewriter.o
+ADDMOD Release\obj\moc_UdpSocket.o
+ADDMOD Release\obj\moc_UdpPcapReceiver.o
+ADDMOD Release\obj\moc_tcpclient.o
+ADDMOD Release\obj\moc_TCPServer.o
+ADDMOD Release\obj\moc_socketmanager.o
+ADDMOD Release\obj\moc_udprawfilewriter.o
+SAVE

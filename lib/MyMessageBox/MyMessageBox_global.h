@@ -1,0 +1,12 @@
+#ifndef MYMESSAGEBOX_GLOBAL_H
+#define MYMESSAGEBOX_GLOBAL_H
+
+#include <QtCore/qglobal.h>
+
+#if defined(MYMESSAGEBOX_LIBRARY)
+#define MYMESSAGEBOX_EXPORT Q_DECL_EXPORT
+#else
+#define MYMESSAGEBOX_EXPORT Q_DECL_IMPORT
+#endif
+
+#endif // MYMESSAGEBOX_GLOBAL_H

@@ -1,0 +1,15 @@
+CREATE Debug_MSVC\libSocketManager_MSVCd.a
+ADDMOD Debug_MSVC\obj\iniconfig.o
+ADDMOD Debug_MSVC\obj\tcpclient.o
+ADDMOD Debug_MSVC\obj\TCPServer.o
+ADDMOD Debug_MSVC\obj\UdpSocket.o
+ADDMOD Debug_MSVC\obj\UdpPcapReceiver.o
+ADDMOD Debug_MSVC\obj\socketmanager.o
+ADDMOD Debug_MSVC\obj\udprawfilewriter.o
+ADDMOD Debug_MSVC\obj\moc_UdpSocket.o
+ADDMOD Debug_MSVC\obj\moc_UdpPcapReceiver.o
+ADDMOD Debug_MSVC\obj\moc_tcpclient.o
+ADDMOD Debug_MSVC\obj\moc_TCPServer.o
+ADDMOD Debug_MSVC\obj\moc_socketmanager.o
+ADDMOD Debug_MSVC\obj\moc_udprawfilewriter.o
+SAVE

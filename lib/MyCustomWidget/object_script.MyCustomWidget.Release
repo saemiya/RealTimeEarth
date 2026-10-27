@@ -1,0 +1,16 @@
+Release/obj/MyChard.o
+Release/obj/ZoomChartView.o
+Release/obj/IqCurveChartView.o
+Release/obj/myradarview.o
+Release/obj/minechart.o
+Release/obj/mytableview.o
+Release/obj/mydisplaytableview.o
+Release/obj/mycustomwidget.o
+Release/obj/moc_MyChard.o
+Release/obj/moc_ZoomChartView.o
+Release/obj/moc_IqCurveChartView.o
+Release/obj/moc_myradarview.o
+Release/obj/moc_minechart.o
+Release/obj/moc_mytableview.o
+Release/obj/moc_mydisplaytableview.o
+Release/obj/moc_mycustomwidget.o

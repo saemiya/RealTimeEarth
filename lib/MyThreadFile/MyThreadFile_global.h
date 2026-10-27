@@ -1,0 +1,12 @@
+#ifndef MYTHREADFILE_GLOBAL_H
+#define MYTHREADFILE_GLOBAL_H
+
+#include <QtCore/qglobal.h>
+
+#if defined(MYTHREADFILE_LIBRARY)
+#  define MYTHREADFILE_EXPORT Q_DECL_EXPORT
+#else
+#  define MYTHREADFILE_EXPORT
+#endif
+
+#endif // MYTHREADFILE_GLOBAL_H

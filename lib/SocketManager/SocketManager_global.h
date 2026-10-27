@@ -1,0 +1,12 @@
+#ifndef SOCKETMANAGER_GLOBAL_H
+#define SOCKETMANAGER_GLOBAL_H
+
+#include <QtCore/qglobal.h>
+
+#if defined(SOCKETMANAGER_LIBRARY)
+#  define SOCKETMANAGER_EXPORT Q_DECL_EXPORT
+#else
+#  define SOCKETMANAGER_EXPORT
+#endif
+
+#endif // SOCKETMANAGER_GLOBAL_H

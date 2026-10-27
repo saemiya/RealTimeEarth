@@ -1,0 +1,12 @@
+{
+  "name": "cesium-app",
+  "version": "1.0.0",
+  "description": "Cesium 3D Globe Application",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cesium": "1.60",
+    "cesium-plot-js": "^0.0.6"
+  }
+}

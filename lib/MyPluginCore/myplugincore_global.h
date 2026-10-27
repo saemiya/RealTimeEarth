@@ -1,0 +1,12 @@
+#ifndef MYPLUGINCORE_GLOBAL_H
+#define MYPLUGINCORE_GLOBAL_H
+
+#include <QtCore/qglobal.h>
+
+#if defined(MYPLUGINCORE_LIBRARY)
+#  define MYPLUGINCORE_EXPORT Q_DECL_EXPORT
+#else
+#  define MYPLUGINCORE_EXPORT Q_DECL_IMPORT
+#endif
+
+#endif // MYPLUGINCORE_GLOBAL_H

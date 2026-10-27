@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cesium WebGIS — 数据解析展示</title>
+
+    <script>
+        // 从 9090 主站加载 Cesium 静态资源（共享同一份库文件）
+        window.CESIUM_BASE_URL = "http://127.0.0.1:9090/node_modules/cesium/Build/Cesium/";
+    </script>
+    <script src="http://127.0.0.1:9090/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+    <script>
+        Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1MzFkY2VhOC1mZjZjLTRmMjgtOWVhYi1iYTU4MGZlZjc3MjciLCJpZCI6NDM5Nzk4LCJzdWIiOiJFbWl5YSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiI5MDkxIiwiaWF0IjoxNzgyMjk5NDM4fQ.qoDbXimMp880U8NpcZnnE4UylyWi2401rdsGH5ipGAc";
+    </script>
+    <link rel="stylesheet" href="http://127.0.0.1:9090/node_modules/cesium/Build/Cesium/Widgets/widgets.css" />
+
+    <style>
+        html, body, #cesiumContainer {
+            width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden;
+            background: #000;
+        }
+    </style>
+</head>
+<body>
+    <div id="cesiumContainer"></div>
+
+    <!-- Cesium 初始化（仅地球 + 星空背景，无自定义 UI） -->
+    <script>
+        var viewer = new Cesium.Viewer("cesiumContainer", {
+            imageryProvider: false,
+            terrainProvider: new Cesium.EllipsoidTerrainProvider(),
+            animation: false,
+            baseLayerPicker: true,
+            fullscreenButton: false,
+            geocoder: false,
+            homeButton: true,
+            infoBox: false,
+            sceneModePicker: true,
+            selectionIndicator: false,
+            timeline: false,
+            navigationHelpButton: false,
+            skyAtmosphere: false,
+            shouldAnimate: true,
+        });
+
+        // 在线底图（高德卫星影像，与 9090 主站相同）
+        viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+            url: "https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}&key=f240e4a399ded40295118aa6db3d78fd",
+            subdomains: ["1","2","3","4"],
+            maximumLevel: 18,
+        }));
+
+        // 挂载到全局供外部调用
+        window.CesiumViewer = viewer;
+        console.log("[Cesium-Parse] 地球就绪，等待数据...");
+    </script>
+
+    <!-- 数据解析展示 JS（后续扩展） -->
+    <script src="/js/cesium_parse.js?v=2"></script>
+</body>
+</html>

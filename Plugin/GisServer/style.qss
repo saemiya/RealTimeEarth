@@ -1,0 +1,85 @@
+/* ============================================
+   style.qss — Cesium 目标监控系统全局样式
+   ============================================ */
+
+/* 全局 */
+* { font-family: "Microsoft YaHei", "Segoe UI", sans-serif; }
+QMainWindow { background: #1a1a25; }
+QWidget { color: #ccc; }
+
+/* 输入框 */
+QLineEdit, QDoubleSpinBox, QSpinBox {
+    background: #2a2a38; color: #eee;
+    border: 1px solid #3a3a4a; border-radius: 4px;
+    padding: 6px 8px; font-size: 12px;
+}
+QLineEdit:focus, QDoubleSpinBox:focus {
+    border-color: #5a8ad4;
+}
+
+/* 按钮 */
+QPushButton {
+    background: #2a2a38; color: #ccc;
+    border: 1px solid #3a3a4a; border-radius: 5px;
+    padding: 6px 14px; font-size: 12px;
+}
+QPushButton:hover { background: #3a3a4a; color: #fff; }
+QPushButton:pressed { background: #4a4a5a; }
+
+/* 分组框 */
+QGroupBox {
+    color: #aaa; font-size: 12px; font-weight: bold;
+    border: 1px solid #3a3a4a; border-radius: 5px;
+    margin-top: 10px; padding-top: 14px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin; left: 10px; padding: 0 4px;
+}
+
+/* 单选按钮 */
+QRadioButton { color: #ccc; font-size: 13px; spacing: 6px; }
+QRadioButton::indicator { width: 16px; height: 16px; }
+
+/* 标签 */
+QLabel { color: #aaa; background: transparent; }
+
+/* 滚动条 */
+QScrollBar:vertical {
+    width: 8px; background: #1a1a25; border: none;
+}
+QScrollBar::handle:vertical {
+    background: #444; border-radius: 4px; min-height: 20px;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+
+/* 表格 */
+QTableWidget {
+    background: #1a1a25; color: #ccc; border: none; gridline-color: #2a2a35;
+}
+QTableWidget::item { padding: 4px 8px; }
+QHeaderView::section {
+    background: #252535; color: #aaa; border: none; padding: 4px 8px;
+}
+
+/* 分割条 */
+QSplitter::handle { background: #3a3a4a; }
+
+/* 复选框 */
+QCheckBox { color: #ccc; spacing: 6px; }
+QCheckBox::indicator { width: 16px; height: 16px; }
+
+/* ============================================
+   添加设备弹窗 — 无边框 + 深色底 + 圆角
+   （透明度由 setWindowOpacity(0.75) 控制）
+   ============================================ */
+AddDeviceDialog {
+    background: #12121f;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+}
+
+/* 设备管理弹窗 */
+DeviceManagerDialog {
+    background: #1e1e2a;
+    border-radius: 6px;
+}

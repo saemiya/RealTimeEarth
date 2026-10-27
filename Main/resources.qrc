@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/theme">
+        <file>resources/qss/dark-modern.qss</file>
+    </qresource>
+</RCC>
