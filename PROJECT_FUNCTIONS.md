@@ -29,12 +29,12 @@
 
 | 模块 | 已有能力 | 主要实现 |
 | --- | --- | --- |
-| 态势地球 | Cesium 2D/3D 地球、深色海域视角、在线/离线底图切换、地点或坐标搜索、视角复位、鼠标坐标与相机高度显示；2D 自动停止自转，返回 3D 后恢复，右侧工具栏可手动开关旋转。 | `Main/index.html`、`Main/js/mapConfig.js` |
-| 卫星控制界面 | 深色态势地图布局、卫星目录搜索与类型筛选、目标详情与总览卡片、左右面板独立关闭和恢复、右侧工具栏及实时时间轴。 | `Main/index.html`、`Main/css/mission-shell.css`、`Main/js/missionShell.js` |
+| 态势地球 | Cesium 2D/3D 地球、本地蓝紫色 2K 星云星空盒与完整地球初始视角、在线/离线底图切换、地点或坐标搜索、视角复位、鼠标坐标与相机高度显示；滚轮放大时鼠标处白色四角框扩散，缩小时收紧；2D 自动停止自转，返回 3D 后恢复，右侧工具栏可手动开关旋转。 | `Main/index.html`、`Main/js/mapConfig.js` |
+| 卫星控制界面 | 深色态势地图布局、卫星目录搜索与类型筛选、关注目标列表随条数调整高度并支持滚动浏览（每次最多渲染 30 条）、目标详情与总览卡片、左右面板独立关闭和恢复、右侧工具栏及实时时间轴。 | `Main/index.html`、`Main/css/mission-shell.css`、`Main/js/missionShell.js` |
 | 卫星与目标展示 | 接收目标数据，在地球上显示卫星/其他目标，展示详情、跟随目标，按卫星类型和星座筛选可见性。 | `Main/js/targetPlot.js`、`Main/js/targetManager.js` |
 | 轨道计算 | 导入 OMM 目录，使用 SGP4/Worker 计算卫星位置、运动和轨道显示；提供过境预测相关代码。 | `Main/js/ommImporter.js`、`Main/js/sgp4.js`、`Main/js/sgp4Worker.js`、`Main/js/targetPlot.js` |
 | 实时数据 | 从 KeepTrack 获取卫星数据并分批推送到前端；监听 UDP 60003，解析 `SatelliteStruct` 后通过 WebSocket 广播。 | `Plugin/GisServer/KeepTrackFetcher.cpp`、`Plugin/GisServer/MainWindow.cpp`、`Plugin/GisServer/WsServer.cpp` |
-| 地图工具与标绘 | 飞向指定位置、距离/面积测量、复制坐标；点、线、面、圆、文字及军标绘制；标绘 JSON 导入/导出。 | `Main/index.html`、`Main/js/app.js`、`Main/js/PlotManager.js` |
+| 地图工具与标绘 | 分组标绘面板提供飞向指定位置、距离/面积测量、复制坐标；点、线、面、圆、文字及军标绘制；军标面板支持按项删除和删除最近军标；标绘 JSON 导入/导出。 | `Main/index.html`、`Main/js/app.js`、`Main/js/PlotManager.js` |
 | AI 地球控制 | 前端对话面板调用本地 `/api/ai/chat`；后端读取 INI 中的兼容接口配置，解析地图控制指令。 | `Main/js/aiChat.js`、`Plugin/GisServer/AiChatService.cpp` |
 | 本地接口 | HTTP 静态资源及 `/api/ping`、`/api/data`、`/api/clear`、`/api/satellite`、`/api/satellites`、`/api/catalog`、`/api/keeptrack/fetch`、`/api/ai/chat`；WebSocket 推送实时状态。 | `Plugin/GisServer/HttpServer.cpp`、`Plugin/GisServer/WsServer.cpp` |
 | 数据回放基础设施 | 录制器、回放控制器、回放对话框和前端进度控件的代码仍在 GisServer；当前地球窗口未将 `onReplayClicked()` 接到可见按钮，不能视为已完整开放的用户流程。 | `Plugin/GisServer/UdpRecorder.cpp`、`Plugin/GisServer/ReplayController.cpp`、`Plugin/GisServer/ReplayDialog.cpp` |

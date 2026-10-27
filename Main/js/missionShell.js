@@ -5,8 +5,14 @@ var App = window.App || {};
     'use strict';
 
     var listTimer = null;
-    // 后端一次可推送数万颗卫星；目录只创建前 80 个节点，匹配数量仍按全量数据统计。
-    var maxVisibleRows = 80;
+    // 滚动范围覆盖全部卫星，但同一时刻最多创建 30 个目标行节点。
+    var maxVisibleRows = 30;
+    var targetRowHeight = 26;
+    var filteredTargets = [];
+    var visibleWindow = null;
+    var visibleWindowStart = -1;
+    var lastListFilter = null;
+    var listScrollFrame = null;
     var cachedTypeCount = -1;
     var satelliteRailOpen = true;
     var infoPanelOpen = true;
@@ -71,6 +77,7 @@ var App = window.App || {};
         for (var i = 0; i < buttons.length; i++) buttons[i].classList.toggle('active', buttons[i].dataset.listTab === tab);
         var panels = document.querySelectorAll('#satControlRail .rail-tab-panel');
         for (var j = 0; j < panels.length; j++) panels[j].classList.toggle('active', panels[j].id === panelId);
+        sizeSatelliteRail();
         if (tab === 'targets') scheduleListRender(0);
     };
 
@@ -107,6 +114,17 @@ var App = window.App || {};
         return String(t.alias || t.name || t.objectName || ('NORAD-' + id));
     }
 
+    // Qt 5.12 的 WebEngine 不支持 CSS min()；列表随目标数量增长，面板再由 CSS 限制在屏幕内。
+    function sizeSatelliteRail() {
+        var rail = byId('satControlRail');
+        var body = byId('satelliteListBody');
+        var targetPanel = byId('satelliteListPanel');
+        if (!rail || !body) return;
+        var rowCount = Math.max(4, Math.min(filteredTargets.length, maxVisibleRows));
+        rail.style.height = targetPanel && targetPanel.classList.contains('active') ? (160 + rowCount * targetRowHeight) + 'px' : '480px';
+        body.classList.toggle('has-overflow', filteredTargets.length > maxVisibleRows);
+    }
+
     // 类型选项只在卫星总数变化时重算；保留用户当前选择。
     function updateTypeFilter(ids, data) {
         if (ids.length === cachedTypeCount) return;
@@ -131,18 +149,49 @@ var App = window.App || {};
         if (select.value !== previous) select.value = '';
     }
 
-    // 先在全量缓存中筛选，再截取可见行；不改变地图上的目标数据。
+    // 按当前滚动位置复用最多 30 个行节点；占位层提供全量结果的滚动高度。
+    function renderVisibleTargets() {
+        var body = byId('satelliteListBody');
+        if (!body || !visibleWindow || !filteredTargets.length) return;
+        var start = Math.min(Math.floor(body.scrollTop / targetRowHeight), Math.max(0, filteredTargets.length - maxVisibleRows));
+        if (start === visibleWindowStart) return;
+        visibleWindowStart = start;
+        visibleWindow.style.top = (start * targetRowHeight) + 'px';
+        var fragment = document.createDocumentFragment();
+        var end = Math.min(start + maxVisibleRows, filteredTargets.length);
+        for (var i = start; i < end; i++) {
+            var target = filteredTargets[i];
+            var row = document.createElement('button');
+            row.type = 'button'; row.className = 'sat-target-row'; row.dataset.targetId = target.id;
+            row.title = target.name + ' · NORAD ' + target.id;
+            row.classList.toggle('selected', target.id === String(App.selectedTargetId));
+            var marker = document.createElement('span');
+            marker.className = 'sat-target-indicator'; marker.textContent = '▲';
+            var label = document.createElement('span');
+            label.className = 'sat-target-name'; label.textContent = target.name;
+            var code = document.createElement('span');
+            code.className = 'sat-target-id'; code.textContent = target.id;
+            row.appendChild(marker); row.appendChild(label); row.appendChild(code);
+            fragment.appendChild(row);
+        }
+        visibleWindow.textContent = '';
+        visibleWindow.appendChild(fragment);
+    }
+
+    // 筛选全量缓存，仅重建滚动区域；数据刷新时保留原有滚动位置。
     function renderSatelliteList() {
         var body = byId('satelliteListBody');
         if (!body) return;
         var data = App._satData || {};
         var ids = Object.keys(data);
         var query = String((byId('satListSearch') && byId('satListSearch').value) || '').trim().toLowerCase();
-        var typeFilter = (byId('satListType') && byId('satListType').value) || '';
         updateTypeFilter(ids, data);
+        var typeFilter = (byId('satListType') && byId('satListType').value) || '';
+        var filterKey = query + '\0' + typeFilter;
+        var previousScrollTop = filterKey === lastListFilter ? body.scrollTop : 0;
+        lastListFilter = filterKey;
 
-        var fragment = document.createDocumentFragment();
-        var matches = 0;
+        filteredTargets = [];
         for (var i = 0; i < ids.length; i++) {
             var id = ids[i];
             var sd = data[id];
@@ -150,32 +199,32 @@ var App = window.App || {};
             if (typeFilter && type !== typeFilter) continue;
             var name = satelliteName(id, sd);
             if (query && (name + ' ' + id + ' ' + type).toLowerCase().indexOf(query) < 0) continue;
-            matches++;
-            if (matches > maxVisibleRows) continue;
-
-            var row = document.createElement('button');
-            row.type = 'button'; row.className = 'sat-target-row'; row.dataset.targetId = id;
-            row.title = name + ' · NORAD ' + id;
-            var marker = document.createElement('span');
-            marker.className = 'sat-target-indicator'; marker.textContent = '▲';
-            var label = document.createElement('span');
-            label.className = 'sat-target-name'; label.textContent = name;
-            var code = document.createElement('span');
-            code.className = 'sat-target-id'; code.textContent = id;
-            row.appendChild(marker); row.appendChild(label); row.appendChild(code);
-            fragment.appendChild(row);
+            filteredTargets.push({ id: id, name: name });
         }
         body.textContent = '';
-        if (matches) body.appendChild(fragment);
+        visibleWindow = null;
+        visibleWindowStart = -1;
+        if (filteredTargets.length) {
+            var scrollSpace = document.createElement('div');
+            scrollSpace.className = 'sat-list-scroll-space';
+            scrollSpace.style.height = (filteredTargets.length * targetRowHeight) + 'px';
+            visibleWindow = document.createElement('div');
+            visibleWindow.className = 'sat-list-visible';
+            scrollSpace.appendChild(visibleWindow);
+            body.appendChild(scrollSpace);
+            body.scrollTop = previousScrollTop;
+            renderVisibleTargets();
+        }
         else {
             var empty = document.createElement('div');
             empty.className = 'sat-list-empty';
-            empty.textContent = ids.length ? '没有匹配的卫星目标' : '暂无卫星数据 · 导入 OMM 或获取实时数据';
+            empty.textContent = ids.length ? '没有匹配的卫星目标' : '暂无卫星数据 · 点击获取实时数据';
             body.appendChild(empty);
         }
+        sizeSatelliteRail();
 
         setText('satListCount', String(ids.length));
-        setText('satListShown', matches > maxVisibleRows ? matches + ' 条 · 显示前 ' + maxVisibleRows : matches + ' 条');
+        setText('satListShown', filteredTargets.length > maxVisibleRows ? filteredTargets.length + ' 条 · 最多 ' + maxVisibleRows + ' 条/屏' : filteredTargets.length + ' 条');
         setText('satListFooter', ids.length ? '已接入 ' + ids.length + ' 个卫星目标' : '等待数据接入');
         setText('ovTotal', String(ids.length));
         setText('ovActive', (byId('scbActive') && byId('scbActive').textContent) || '0');
@@ -197,12 +246,21 @@ var App = window.App || {};
 
     function install() {
         var list = byId('satelliteListBody');
-        if (list) list.addEventListener('click', function (event) {
-            var row = event.target.closest('.sat-target-row');
-            if (!row) return;
-            var id = parseInt(row.dataset.targetId, 10);
-            if (!isNaN(id) && typeof App.selectSatelliteOnGlobe === 'function') App.selectSatelliteOnGlobe(id);
-        });
+        if (list) {
+            list.addEventListener('click', function (event) {
+                var row = event.target.closest('.sat-target-row');
+                if (!row) return;
+                var id = parseInt(row.dataset.targetId, 10);
+                if (!isNaN(id) && typeof App.selectSatelliteOnGlobe === 'function') App.selectSatelliteOnGlobe(id);
+            });
+            list.addEventListener('scroll', function () {
+                if (listScrollFrame != null) return;
+                listScrollFrame = requestAnimationFrame(function () {
+                    listScrollFrame = null;
+                    renderVisibleTargets();
+                });
+            }, { passive: true });
+        }
 
         var search = byId('satListSearch');
         if (search) search.addEventListener('input', function () { scheduleListRender(160); });
@@ -215,8 +273,8 @@ var App = window.App || {};
             });
             globalSearch.addEventListener('keydown', function (event) {
                 if (event.key !== 'Enter') return;
-                var first = list && list.querySelector('.sat-target-row');
-                if (first && typeof App.selectSatelliteOnGlobe === 'function') App.selectSatelliteOnGlobe(parseInt(first.dataset.targetId, 10));
+                var first = filteredTargets[0];
+                if (first && typeof App.selectSatelliteOnGlobe === 'function') App.selectSatelliteOnGlobe(parseInt(first.id, 10));
             });
         }
         var filter = byId('satListType');

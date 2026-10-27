@@ -10,7 +10,7 @@
     --shell-green: #45dc68;
 }
 
-html, body, #cesiumContainer { background: #07121b; color: var(--shell-text); }
+html, body, #cesiumContainer { background: #050b18; color: var(--shell-text); }
 /* 影像的近黑海面叠加蓝色调；不接收指针事件，地图仍可拖拽和点击。 */
 #cesiumContainer::after {
     content: "";
@@ -21,6 +21,48 @@ html, body, #cesiumContainer { background: #07121b; color: var(--shell-text); }
     background: #071724;
     opacity: 0.82;
     mix-blend-mode: screen;
+}
+/* 仅绘制白色四角定位框；放大时扩散，缩小时收紧，且不遮挡地图操作。 */
+.map-wheel-zoom-cue {
+    position: absolute;
+    z-index: 3;
+    width: 44px;
+    height: 44px;
+    box-sizing: border-box;
+    background:
+        linear-gradient(#fff, #fff) left top / 11px 2px no-repeat,
+        linear-gradient(#fff, #fff) left top / 2px 11px no-repeat,
+        linear-gradient(#fff, #fff) right top / 11px 2px no-repeat,
+        linear-gradient(#fff, #fff) right top / 2px 11px no-repeat,
+        linear-gradient(#fff, #fff) left bottom / 11px 2px no-repeat,
+        linear-gradient(#fff, #fff) left bottom / 2px 11px no-repeat,
+        linear-gradient(#fff, #fff) right bottom / 11px 2px no-repeat,
+        linear-gradient(#fff, #fff) right bottom / 2px 11px no-repeat;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+    pointer-events: none;
+    opacity: 0;
+}
+.map-wheel-zoom-cue.is-zoom-in {
+    animation: map-wheel-zoom-in 500ms ease-out forwards;
+}
+.map-wheel-zoom-cue.is-zoom-out {
+    animation: map-wheel-zoom-out 500ms ease-out forwards;
+}
+@keyframes map-wheel-zoom-in {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.58); }
+    15% { opacity: 0.95; }
+    70% { opacity: 0.8; }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+}
+@keyframes map-wheel-zoom-out {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+    15% { opacity: 0.95; }
+    70% { opacity: 0.8; }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.58); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .map-wheel-zoom-cue.is-zoom-in,
+    .map-wheel-zoom-cue.is-zoom-out { animation-duration: 1ms; }
 }
 button, input, select, textarea { font-family: "Microsoft YaHei", "Segoe UI", sans-serif; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
@@ -139,17 +181,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .trb-btns button:hover, .trb-btns .cesium-button:hover { background: #2e4356; border-color: #587b99; }
 #btnFetchKeepTrack { min-width: auto; }
-#btnImportOmm { white-space: nowrap; }
+#btnImportOmm { display: none !important; }
 #btnToggleMotion { white-space: nowrap; }
-.trb-btns .cesium-baseLayerPicker { height: 27px; }
 .trb-btns .cesium-button, .trb-btns .cesium-toolbar-button { width: 27px; padding: 0; }
 .trb-btns .header-map-control input { width: 155px; height: 27px; font-size: 10px; background: #1b2631 !important; border-color: #344858 !important; }
-.trb-btns .cesium-baseLayerPicker-dropDown { top: 30px; }
 
 /* 左侧目录容纳目标、类型和星座三个现有面板。 */
 #satControlRail {
     position: fixed; z-index: 1600; top: 74px; left: 42px; right: auto; bottom: auto;
-    width: 280px; height: min(480px, calc(100vh - 165px));
+    width: 280px; height: 480px; max-height: calc(100vh - 165px);
     display: flex; flex-direction: column; gap: 0; padding: 0;
     border: 1px solid #2d3b49; border-radius: 3px;
     background: var(--shell-panel); color: var(--shell-text);
@@ -203,9 +243,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     display: flex; align-items: center; justify-content: space-between;
     color: #71889b; font-size: 10px;
 }
-.sat-list-body { flex: 1; min-height: 0; overflow-y: auto; }
-.sat-list-body::-webkit-scrollbar, #detailPanel pre::-webkit-scrollbar { width: 5px; }
-.sat-list-body::-webkit-scrollbar-thumb, #detailPanel pre::-webkit-scrollbar-thumb { background: #425363; border-radius: 3px; }
+.sat-list-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #6486a0 #182531; }
+.sat-list-body.has-overflow { overflow-y: scroll; }
+.sat-list-body::-webkit-scrollbar { width: 9px; background: #182531; }
+.sat-list-body::-webkit-scrollbar-thumb { background: #6486a0; border: 2px solid #182531; border-radius: 5px; }
+#detailPanel pre::-webkit-scrollbar { width: 5px; }
+#detailPanel pre::-webkit-scrollbar-thumb { background: #425363; border-radius: 3px; }
+.sat-list-scroll-space { position: relative; width: 100%; }
+.sat-list-visible { position: absolute; top: 0; left: 0; right: 0; }
 .sat-list-empty { padding: 40px 14px; text-align: center; color: #9aacb9; font-size: 12px; line-height: 1.8; }
 .sat-list-empty small { color: #718698; font-size: 10px; }
 .sat-target-row {
@@ -326,9 +371,88 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 #sceneModeControlSlot .cesium-sceneModePicker-dropDown-icon:hover { background: #344f67; }
 /* 当前界面只提供 2D 和 3D 两种模式。 */
 #sceneModeControlSlot .cesium-sceneModePicker-wrapper > button:nth-of-type(4) { display: none !important; }
+/* 底图按钮沿用 Cesium 原生逻辑，菜单从右侧工具栏向左展开。 */
+#baseLayerControlSlot { position: relative; width: 26px; height: 26px; flex: none; }
+#baseLayerControlSlot > .cesium-toolbar-button {
+    position: absolute; inset: 0; box-sizing: border-box;
+    width: 26px; height: 26px; margin: 0; padding: 0;
+    border: 0; border-radius: 2px; background: transparent;
+}
+#baseLayerControlSlot > .cesium-toolbar-button:hover { background: #344f67; box-shadow: none; }
+#baseLayerControlSlot > .cesium-baseLayerPicker-dropDown {
+    top: 0; right: 34px; width: min(320px, calc(100vw - 95px));
+    max-height: min(500px, calc(100vh - 240px)) !important;
+    margin-top: 0; border-color: #41596d; border-radius: 3px;
+    background: rgba(22,31,42,0.98); box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    z-index: 3;
+}
 .right-drawer { top: 75px; right: 45px; width: 260px; max-height: calc(100% - 190px); border: 1px solid #344757; border-radius: 3px; background: rgba(22,31,42,0.97); }
 .right-drawer .drawer-header { background: #24313d; }
 .plot-tool { font-size: 11px; padding: 7px 9px; }
+
+/* 标绘面板：统一图标和分组，不改变各按钮的地图动作。 */
+#drawerPlot { width: min(292px, calc(100vw - 65px)); max-height: calc(100vh - 200px); background: rgba(17, 27, 38, 0.98); box-shadow: 0 16px 36px rgba(0, 0, 0, 0.38); }
+#drawerPlot .plot-symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
+#drawerPlot .drawer-header { min-height: 58px; box-sizing: border-box; padding: 8px 12px; background: #223241; border-bottom: 1px solid #365064; }
+#drawerPlot .plot-drawer-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+#drawerPlot .drawer-header .plot-drawer-mark { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 1px solid #48708e; border-radius: 6px; background: #29465c; color: #a8dfff; }
+#drawerPlot .drawer-header .plot-drawer-title strong { display: block; color: #edf6fc; font-size: 13px; line-height: 17px; }
+#drawerPlot .drawer-header .plot-drawer-title small { display: block; color: #91a9ba; font-size: 10px; line-height: 14px; font-weight: 400; }
+#drawerPlot .drawer-header > button { width: 27px; height: 27px; font-size: 17px; color: #a9bbc8; }
+#drawerPlot .drawer-body { padding: 8px 10px 9px; scrollbar-width: thin; scrollbar-color: #41566a transparent; }
+#drawerPlot .plot-tool-section + .plot-tool-section { margin-top: 7px; }
+#drawerPlot .plot-tool-section h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 4px; color: #8da9bc; font-size: 10px; font-weight: 600; letter-spacing: 1px; }
+#drawerPlot .plot-tool-section h3::after { content: ""; flex: 1; height: 1px; background: #2a3d4e; }
+#drawerPlot .plot-icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#drawerPlot .plot-tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#drawerPlot .plot-tool-list { display: grid; gap: 3px; }
+#drawerPlot .plot-tool { width: 100%; min-width: 0; min-height: 31px; box-sizing: border-box; margin: 0; padding: 5px 9px; gap: 9px; border: 1px solid #2b4051; border-radius: 5px; background: #1c2b39; color: #d5e3ed; font: inherit; font-size: 11px; text-align: left; }
+#drawerPlot .plot-tool:hover { border-color: #5680a0; background: #29465b; color: #fff; }
+#drawerPlot .plot-tool:focus-visible { outline: 1px solid #8ac9f2; outline-offset: 1px; }
+#drawerPlot .plot-tool:active { transform: translateY(1px); }
+#drawerPlot .plot-tool > span { min-width: 0; flex: 1; }
+#drawerPlot .plot-tool > small { flex: none; color: #829baa; font-size: 10px; }
+#drawerPlot .plot-tool-tile { min-height: 49px; padding: 6px 8px; background: #203545; }
+#drawerPlot .plot-tool-tile .plot-icon { color: #83c5ec; }
+#drawerPlot .plot-tool-tile small { display: block; margin-top: 3px; color: #90a7b7; font-size: 9px; }
+#drawerPlot .plot-tool-data { color: #a9d8ef; }
+#drawerPlot .plot-tool-danger { margin-top: 3px; border-color: #573b42; background: #30252d; color: #f0b0b5; }
+#drawerPlot .plot-tool-danger:hover { border-color: #a85b65; background: #50303b; color: #fff; }
+
+/* 军标面板与普通标绘共用视觉节奏，已绘记录始终放在工具目录前。 */
+#drawerMilplot { width: min(292px, calc(100vw - 65px)); max-height: calc(100vh - 200px); background: rgba(17, 27, 38, 0.98); box-shadow: 0 16px 36px rgba(0, 0, 0, 0.38); }
+#drawerMilplot .mil-symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
+#drawerMilplot .drawer-header { min-height: 58px; box-sizing: border-box; padding: 8px 12px; background: #223241; border-bottom: 1px solid #365064; }
+#drawerMilplot .mil-drawer-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+#drawerMilplot .drawer-header .mil-drawer-mark { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 1px solid #48708e; border-radius: 6px; background: #29465c; color: #a8dfff; }
+#drawerMilplot .drawer-header .mil-drawer-title strong { display: block; color: #edf6fc; font-size: 13px; line-height: 17px; }
+#drawerMilplot .drawer-header .mil-drawer-title small { display: block; color: #91a9ba; font-size: 10px; line-height: 14px; font-weight: 400; }
+#drawerMilplot .drawer-header > button { width: 27px; height: 27px; font-size: 17px; color: #a9bbc8; }
+#drawerMilplot .drawer-body { padding: 8px 10px 9px; scrollbar-width: thin; scrollbar-color: #41566a transparent; }
+#drawerMilplot .mil-tool-section + .mil-tool-section { margin-top: 7px; }
+#drawerMilplot .mil-tool-section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: #8da9bc; font-size: 10px; font-weight: 600; letter-spacing: 1px; }
+#drawerMilplot .mil-tool-section:not(.mil-drawn-section) h3::after { content: ""; flex: 1; height: 1px; background: #2a3d4e; }
+#drawerMilplot .mil-icon { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#drawerMilplot .mil-tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+#drawerMilplot .mil-tool { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 32px; padding: 5px 8px; border: 1px solid #2b4051; border-radius: 5px; background: #1c2b39; color: #d5e3ed; font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
+#drawerMilplot .mil-tool:hover { border-color: #5680a0; background: #29465b; color: #fff; }
+#drawerMilplot .mil-tool:focus-visible, #drawerMilplot button:focus-visible { outline: 1px solid #8ac9f2; outline-offset: 1px; }
+#drawerMilplot .mil-tool:active { transform: translateY(1px); }
+#drawerMilplot .mil-tool .mil-icon { color: #83c5ec; }
+#drawerMilplot .mil-tool span { min-width: 0; white-space: nowrap; }
+#drawerMilplot .mil-drawn-section { padding: 7px 8px; border: 1px solid #354d5f; border-radius: 5px; background: #1d3040; }
+#drawerMilplot .mil-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#drawerMilplot .mil-section-head h3 { margin: 0; color: #b4d7e9; }
+#drawerMilplot .mil-section-head h3 span { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 3px; border-radius: 8px; background: #34546a; color: #d6effd; font-size: 10px; letter-spacing: 0; }
+#drawerMilplot #btnMilDeleteLast { padding: 3px 7px; border: 1px solid #79515a; border-radius: 3px; background: #49333b; color: #f3b9bd; font-size: 10px; cursor: pointer; }
+#drawerMilplot #btnMilDeleteLast:hover:not(:disabled) { background: #69434b; color: #fff; }
+#drawerMilplot #btnMilDeleteLast:disabled { opacity: 0.48; cursor: default; }
+#drawerMilplot .mil-plot-list { display: grid; gap: 4px; max-height: 86px; margin-top: 6px; overflow-y: auto; scrollbar-width: thin; }
+#drawerMilplot .mil-plot-empty { color: #8fa5b3; font-size: 10px; line-height: 21px; }
+#drawerMilplot .mil-plot-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 25px; padding: 2px 5px 2px 8px; border: 1px solid #345064; border-radius: 3px; background: #243b4d; color: #d9eaf4; font-size: 11px; }
+#drawerMilplot .mil-plot-item > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#drawerMilplot .mil-plot-remove { width: 20px; height: 20px; flex: none; border: 0; border-radius: 3px; background: transparent; color: #edaaae; font-size: 16px; line-height: 18px; cursor: pointer; }
+#drawerMilplot .mil-plot-remove:hover { background: #76444b; color: #fff; }
 
 /* 时间轴显示实时 UTC+8，底部状态栏保留鼠标坐标与比例尺。 */
 #missionTimeline {
@@ -392,11 +516,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     .system-brand { min-width: auto; }
     .mission-nav button { min-width: 31px; padding: 0 5px; }
     .mission-global-search { width: 130px; }
-    #satControlRail { left: 8px; width: 238px; top: 72px; height: min(410px, calc(100vh - 160px)); }
+    #satControlRail { left: 8px; width: 238px; top: 72px; max-height: calc(100vh - 160px); }
     #mapQuickTools { left: 8px; }
     #topRightBar { top: 38px; left: 140px; max-width: calc(100vw - 155px); overflow-x: auto; }
     #overviewPanel, #detailPanel { right: 8px; top: 75px; width: 238px; }
     #rightToolbar { right: 8px; top: auto; bottom: 91px; }
+    #baseLayerControlSlot > .cesium-baseLayerPicker-dropDown { top: auto; bottom: 0; }
     #missionTimeline { left: 8px; right: 8px; }
     .ai-chat-panel { right: 8px; }
 }

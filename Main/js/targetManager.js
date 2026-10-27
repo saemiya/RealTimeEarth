@@ -99,7 +99,7 @@ var App = window.App || {};
         App.selectedTargetId = null;
         if (App.viewer) {
             App.viewer.camera.flyTo({
-                destination: Cesium.Cartesian3.fromDegrees(-74.0, 24.0, 1800000.0),
+                destination: Cesium.Cartesian3.fromDegrees(-74.0, 24.0, App.DEFAULT_CAMERA_HEIGHT),
                 orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 },
                 duration: 1.0,
                 complete: function () {
@@ -123,7 +123,7 @@ var App = window.App || {};
         App._stableFollowEnabled = false;
         if (App.viewer) {
             App.viewer.camera.flyTo({
-                destination: Cesium.Cartesian3.fromDegrees(-74.0, 24.0, 1800000.0),
+                destination: Cesium.Cartesian3.fromDegrees(-74.0, 24.0, App.DEFAULT_CAMERA_HEIGHT),
                 orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 }, duration: 1.0,
                 complete: function () {
                     if (typeof App._restartRotationAfterReset === "function") {

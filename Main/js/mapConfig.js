@@ -12,7 +12,7 @@
    关键设计（参照 https://juejin.cn/post/7496491075513417728）：
      - imageryProvider: false  阻止 Cesium 加载默认 Ion 底图
      - Viewer 创建后通过 addImageryProvider() 添加本地瓦片
-     - skyBox/skyAtmosphere: false  关闭星空/大气，避免在线资源加载
+     - skyBox/skyAtmosphere: false  关闭 Cesium 默认星空/大气，再加载本地星云星空盒
    ======================================== */
 
 var App = window.App || {};
@@ -23,9 +23,11 @@ var App = window.App || {};
     //  部署模式配置
     // ================================================================
     App.OFFLINE_MODE = false;   // true=离线  false=在线
+    App.DEFAULT_CAMERA_HEIGHT = 18000000.0; // 完整地球视角，留出星云背景空间
 
     // 离线：本地 Bing 卫星瓦片（tiles/satellite/{z}/{x}/{y}.jpg，1~12 级）
     var LOCAL_TILE_URL = "/tiles/satellite/{z}/{x}/{y}.jpg";
+    var COSMIC_SKYBOX_URL = "/pic/cosmic-skybox-selected-2k.png";
 
     // 在线：高德地图 Key
     App.AMAP_KEY = "f240e4a399ded40295118aa6db3d78fd";
@@ -78,12 +80,13 @@ var App = window.App || {};
         baseLayerPicker: true,
         fullscreenButton: false,
         geocoder: false,
-        homeButton: true,
+        homeButton: false,
         infoBox: false,
         sceneModePicker: true,
         selectionIndicator: false,
         timeline: false,
         navigationHelpButton: false,
+        skyBox: false,
         skyAtmosphere: false,
         shouldAnimate: true,
         // ★ 内存优化：限制帧率 + 按需渲染
@@ -101,6 +104,19 @@ var App = window.App || {};
             },
         },
     });
+
+    // 星空盒由 Cesium 绘制在地球后方；六面共用方形星场纹理，保持离线可用。
+    App.viewer.scene.skyBox = new Cesium.SkyBox({
+        sources: {
+            positiveX: COSMIC_SKYBOX_URL,
+            negativeX: COSMIC_SKYBOX_URL,
+            positiveY: COSMIC_SKYBOX_URL,
+            negativeY: COSMIC_SKYBOX_URL,
+            positiveZ: COSMIC_SKYBOX_URL,
+            negativeZ: COSMIC_SKYBOX_URL,
+        },
+    });
+    App.viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#050b18");
 
     // 参考态势地图的深海蓝底色，只调整影像层，不压暗卫星点位和标绘。
     function styleMissionImagery(layer) {
@@ -157,7 +173,7 @@ var App = window.App || {};
 
     // 阻止浏览器拦截中键事件（autoscroll）
     var canvas = App.viewer.scene.canvas;
-    // 常用地图控件放到 OMM 上传左侧；2D/3D 控件单独放在右侧工具栏。
+    // 在线状态和搜索控件放到 OMM 上传左侧；地图模式与底图控件放在右侧工具栏。
     App._placeHeaderControl = function (el) {
         var anchor = document.getElementById("ommFileInput");
         if (!el || !anchor || !anchor.parentNode) return false;
@@ -170,12 +186,21 @@ var App = window.App || {};
         var toggleBtn = document.getElementById("btnToggleMode");
         App._placeHeaderControl(toggleBtn);
         App._placeHeaderControl(App._customGeocoderContainer);
-        App._placeHeaderControl(document.querySelector(".cesium-baseLayerPicker"));
         var sceneModeControl = document.querySelector(".cesium-sceneModePicker-wrapper");
         var sceneModeSlot = document.getElementById("sceneModeControlSlot");
         if (sceneModeControl && sceneModeSlot && sceneModeControl.parentNode !== sceneModeSlot) {
             sceneModeControl.classList.remove("header-map-control");
             sceneModeSlot.appendChild(sceneModeControl);
+        }
+
+        // Cesium 1.60 的底图按钮与弹层是同级节点，必须一起移动才能保持原生切换功能。
+        var baseLayerMenu = document.querySelector(".cesium-baseLayerPicker-dropDown");
+        var baseLayerButton = baseLayerMenu && baseLayerMenu.previousElementSibling;
+        var baseLayerSlot = document.getElementById("baseLayerControlSlot");
+        if (baseLayerSlot && baseLayerButton && baseLayerButton.tagName === "BUTTON") {
+            if (baseLayerButton.parentNode !== baseLayerSlot) baseLayerSlot.appendChild(baseLayerButton);
+            if (baseLayerMenu.parentNode !== baseLayerSlot) baseLayerSlot.appendChild(baseLayerMenu);
+            baseLayerButton.setAttribute("aria-label", "切换底图");
         }
     }
 
@@ -183,8 +208,10 @@ var App = window.App || {};
     (function installSmoothWheelZoom() {
         var camera = App.viewer.camera;
         var scene = App.viewer.scene;
+        var zoomCueLayer = document.getElementById("cesiumContainer");
         var remaining = 0;
         var animating = false;
+        var lastZoomCueTime = 0;
 
         function clamp(value, min, max) {
             return Math.max(min, Math.min(max, value));
@@ -192,6 +219,22 @@ var App = window.App || {};
 
         function getCameraHeight() {
             return Cesium.Cartographic.fromCartesian(camera.positionWC).height;
+        }
+
+        // 方框只提供滚轮方向反馈，不接收鼠标事件，也不改变 Cesium 的相机计算。
+        function showWheelZoomCue(e) {
+            var now = performance.now();
+            if (!zoomCueLayer || now - lastZoomCueTime < 60) return;
+            lastZoomCueTime = now;
+
+            var rect = zoomCueLayer.getBoundingClientRect();
+            var cue = document.createElement("span");
+            cue.className = "map-wheel-zoom-cue " + (e.deltaY < 0 ? "is-zoom-in" : "is-zoom-out");
+            cue.setAttribute("aria-hidden", "true");
+            cue.style.left = (e.clientX - rect.left) + "px";
+            cue.style.top = (e.clientY - rect.top) + "px";
+            zoomCueLayer.appendChild(cue);
+            cue.addEventListener("animationend", function () { cue.remove(); }, { once: true });
         }
 
         function animateZoom() {
@@ -216,6 +259,8 @@ var App = window.App || {};
 
         canvas.addEventListener("wheel", function (e) {
             e.preventDefault();
+            if (e.deltaY === 0) return;
+            showWheelZoomCue(e);
             var height = getCameraHeight();
             var wheelSteps = clamp(Math.abs(e.deltaY) / 120, 0.35, 2.5);
             var distance = clamp(height * 0.085 * wheelSteps, 25, 1800000);
@@ -435,7 +480,7 @@ var App = window.App || {};
         App.viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#07121b");
     }
 
-    // ★ 将地图相关控件统一移动到 OMM 上传左侧
+    // ★ 将 Cesium 模式与底图控件安放到右侧工具栏
     placeCesiumToolbarControls();
     setTimeout(placeCesiumToolbarControls, 500);
     setTimeout(placeCesiumToolbarControls, 1200);
@@ -670,10 +715,10 @@ var App = window.App || {};
     })();
 
     // ----------------------------------------------------------
-    // 初始相机视角 — 大西洋西部与加勒比海，接近态势地图参考图的海域比例
+    // 初始相机视角 — 展示完整地球与周围星云，仍以大西洋西部为中心。
     // ----------------------------------------------------------
     App.viewer.camera.flyTo({
-        destination: Cesium.Cartesian3.fromDegrees(-74.0, 24.0, 1800000.0),
+        destination: Cesium.Cartesian3.fromDegrees(-74.0, 24.0, App.DEFAULT_CAMERA_HEIGHT),
         orientation: {
             heading: Cesium.Math.toRadians(0.0),
             pitch: Cesium.Math.toRadians(-90.0),

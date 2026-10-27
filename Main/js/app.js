@@ -497,6 +497,10 @@ var App = window.App || {};
             drawer.classList.add("open");
             if (btn) btn.classList.add("active");
             App._activeDrawer = name;
+            if (name === "milplot") {
+                drawer.querySelector(".drawer-body").scrollTop = 0;
+                App.renderMilPlotList();
+            }
         }
     };
 
@@ -686,6 +690,68 @@ var App = window.App || {};
     };
 
     // ── 军标态势标绘（cesium-plot-js） ──
+    var MIL_PLOT_NAMES = {
+        FineArrow: "直箭头", AttackArrow: "进攻箭头", DoubleArrow: "双箭头",
+        StraightArrow: "细直箭头", CurvedArrow: "曲线箭头",
+        SquadCombat: "分队战斗", AssaultDirection: "突击方向",
+        Sector: "扇形", Lune: "半月形", Polygon: "多边形",
+        Circle: "圆形", Ellipse: "椭圆", Triangle: "三角形",
+        FreehandLine: "自由线", FreehandPolygon: "自由面", Curve: "曲线"
+    };
+
+    function getMilPlots() {
+        return App.plotMgr && App.plotMgr.listByTypePrefix
+            ? App.plotMgr.listByTypePrefix("mil_") : [];
+    }
+
+    // 军标列表只展示本面板绘制的记录；删除时仍由 PlotManager 移除实际几何体。
+    App.renderMilPlotList = function () {
+        var list = document.getElementById("milPlotList");
+        var count = document.getElementById("milPlotCount");
+        var deleteLast = document.getElementById("btnMilDeleteLast");
+        if (!list) return;
+        var plots = getMilPlots();
+        if (count) count.textContent = String(plots.length);
+        if (deleteLast) deleteLast.disabled = plots.length === 0;
+        list.textContent = "";
+        if (!plots.length) {
+            var empty = document.createElement("span");
+            empty.className = "mil-plot-empty";
+            empty.textContent = "暂无军标，选择下方图形后在地图绘制";
+            list.appendChild(empty);
+            return;
+        }
+        plots.slice().reverse().forEach(function (plot) {
+            var row = document.createElement("div");
+            row.className = "mil-plot-item";
+            var label = document.createElement("span");
+            label.textContent = plot.name || MIL_PLOT_NAMES[plot.type.slice(4)] || "军标";
+            var remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "mil-plot-remove";
+            remove.setAttribute("aria-label", "删除" + label.textContent);
+            remove.title = "删除此军标";
+            remove.textContent = "×";
+            remove.addEventListener("click", function () { App.deleteMilPlot(plot.id); });
+            row.appendChild(label);
+            row.appendChild(remove);
+            list.appendChild(row);
+        });
+    };
+
+    App.deleteMilPlot = function (id) {
+        var plot = getMilPlots().filter(function (item) { return item.id === id; })[0];
+        if (!plot) return;
+        App.plotMgr.remove(id);
+        App.renderMilPlotList();
+        App.showToast("已删除军标：" + (plot.name || "军标"), "success");
+    };
+
+    App.deleteLastMilPlot = function () {
+        var plots = getMilPlots();
+        if (plots.length) App.deleteMilPlot(plots[plots.length - 1].id);
+    };
+
     App.startMilPlot = function (type) {
         if (!window.CesiumPlot) {
             App.showToast("❌ 军标库未加载", "error");
@@ -716,7 +782,7 @@ var App = window.App || {};
         }
         App._stopPlotting();
         App._stopMapTool();
-        App.showToast("🎖 点击地图绘制: " + type, "info");
+        App.showToast("🎖 点击地图绘制: " + (MIL_PLOT_NAMES[type] || type), "info");
 
         var color = Cesium.Color.fromCssColorString("#ff4444");
         var geom = new Cls(Cesium, App.viewer, {
@@ -725,7 +791,7 @@ var App = window.App || {};
             outlineWidth: 2
         });
 
-        var plotName = type;
+        var plotName = MIL_PLOT_NAMES[type] || type;
         geom.on('drawEnd', function (points) {
             App.plotMgr.add({
                 type: 'mil_' + type,
@@ -737,6 +803,7 @@ var App = window.App || {};
                 name: plotName,
                 style: { color: '#ff4444' }
             });
+            App.renderMilPlotList();
             App.showToast("🎖 " + plotName + " 绘制完成", "success");
         });
     };

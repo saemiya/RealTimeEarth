@@ -170,6 +170,15 @@ var App = window.App || {};
         return id;
     };
 
+    /** 为军标面板提供只读摘要，避免界面直接访问内部标绘数组。 */
+    PlotManager.prototype.listByTypePrefix = function (prefix) {
+        return this._plots.filter(function (plot) {
+            return plot.type.indexOf(prefix) === 0;
+        }).map(function (plot) {
+            return { id: plot.id, type: plot.type, name: plot.name };
+        });
+    };
+
     /**
      * 删除标绘
      */
