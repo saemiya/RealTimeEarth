@@ -12,6 +12,8 @@
 
 此前生成的 16 张设备示意图见 [`radiation_source_images/manifest.csv`](radiation_source_images/manifest.csv)；它们尚未扩展到本次 32 部载体样例。
 
+16 张图片及其 1–16 号模拟参数可导入 MySQL `realtime_gis_map`，按 RF/PW/PRI/DOA 查询图片；表结构、导入与查询方法见 [`../db/README.md`](../db/README.md)。该映射仅供演示，不代表真实设备识别。
+
 运行 `python tools/generate_radiation_sources.py` 可重建本目录中的数据。现有样例为 **32 部辐射源**（`radiationSourceIndex=1..32`），每部固定 **12–30 条**观测，共 **679 条**。包含飞机、舰船、无人机、直升机各 8 部；记录数由源编号确定，重复生成可得到相同数据。
 
 - `radiation_sources_desc.bin`：按 `include/LoadData.h` 中 `RadiationSourceDesc` 的 **348 字节、1 字节对齐**布局逐条拼接，不含帧头或 `RadiationSourceExtraInfo`。整数采用大端字节序，与项目现有协议解析代码一致。按源连续存放，同组观测序号从 1 开始；第 `n` 条记录的字节偏移为 `n × 348`（从 0 开始）。现有文件为 **236,292 字节**。

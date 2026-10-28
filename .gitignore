@@ -64,6 +64,8 @@ logs/
 *.key
 *.p12
 *.pfx
+*.local.cnf
+/data/match_preview.png
 
 # Editor and operating system files
 .vs/

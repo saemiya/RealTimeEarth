@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css" />
     <!-- 先加载原有控件样式，再加载卫星态势主题覆盖层。 -->
     <link rel="stylesheet" href="/css/main.css?v=25" />
-    <link rel="stylesheet" href="/css/mission-shell.css?v=24" />
+    <link rel="stylesheet" href="/css/mission-shell.css?v=25" />
 </head>
 <body>
     <div id="cesiumContainer"></div>
@@ -57,6 +57,17 @@
         <div id="radiationReadSummary" class="radiation-read-summary" hidden></div>
         <div id="radiationVisibilitySummary" class="radiation-visibility-summary" hidden></div>
         <div id="radiationSourceGroups" class="radiation-source-groups" aria-label="辐射源分类"></div>
+    </section>
+
+    <!-- 选中列表组或地球点位时展示数据库候选图片和当前文件中的辐射源参数。 -->
+    <section id="radiationDetailPanel" class="radiation-detail-panel" hidden aria-label="辐射源详情">
+        <div class="radiation-detail-head"><strong id="radiationDetailTitle">辐射源详情</strong><button type="button" title="关闭辐射源详情" aria-label="关闭辐射源详情" onclick="App.closeRadiationDetail()">×</button></div>
+        <div class="radiation-detail-body">
+            <div class="radiation-detail-image-box"><img id="radiationDetailImage" alt="匹配设备图片" hidden /><span id="radiationDetailImageEmpty">暂无匹配图片</span></div>
+            <div id="radiationDetailType" class="radiation-detail-type">等待选择辐射源</div>
+            <div id="radiationDetailBadge" class="radiation-detail-badge">未匹配</div>
+            <dl id="radiationDetailFields" class="radiation-detail-fields"></dl>
+        </div>
     </section>
 
     <div id="mapQuickTools" aria-label="地图快捷工具">
@@ -360,8 +371,8 @@
     <!-- 本机 tk 配置被 Git 忽略；未配置时仍可打开页面，并由“地”按钮录入。 -->
     <script src="/js/mapService.local.js"></script>
     <script src="/js/mapConfig.js?v=27"></script>
-    <script src="/js/radiationSources.js?v=12"></script>
-    <script src="/js/radiationFile.js?v=8"></script>
+    <script src="/js/radiationSources.js?v=13"></script>
+    <script src="/js/radiationFile.js?v=10"></script>
     <script src="/js/worldLabels.js?v=3"></script>
     <script>
         var _prevModule = window.module;

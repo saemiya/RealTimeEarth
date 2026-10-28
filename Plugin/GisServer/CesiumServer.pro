@@ -1,4 +1,4 @@
-QT       += core network widgets webenginewidgets websockets
+QT       += core network widgets webenginewidgets websockets sql
 
 CONFIG   += c++17
 CONFIG   += plugin          # 浣滀负鎻掍欢缂栬瘧
@@ -43,6 +43,7 @@ HEADERS += \
 INCLUDEPATH += $$PWD/include \
                $$PWD/TestSender \
                $$PWD/../../lib/MyPluginCore\
+               $$PWD/../../lib/RealtimeGisMap \
                $$PWD/../../include
 
 TARGET   = GisServer
@@ -50,10 +51,13 @@ TEMPLATE = lib
 
 # 閾炬帴 MyPluginCore锛堟彃浠舵帴鍙?+ 娑堟伅鎬荤嚎锛?
 MYPLUGIN_CORE_ROOT = $$PWD/../../lib/MyPluginCore
+REALTIME_GIS_DB_ROOT = $$PWD/../../lib/RealtimeGisMap
 CONFIG(debug, debug|release) {
-    LIBS += -L$$MYPLUGIN_CORE_ROOT/Debug -lMyPluginCored
+    LIBS += -L$$MYPLUGIN_CORE_ROOT/Debug -lMyPluginCored \
+            -L$$REALTIME_GIS_DB_ROOT/Debug -lRealtimeGisMapd
 } else {
-    LIBS += -L$$MYPLUGIN_CORE_ROOT/Release -lMyPluginCore
+    LIBS += -L$$MYPLUGIN_CORE_ROOT/Release -lMyPluginCore \
+            -L$$REALTIME_GIS_DB_ROOT/Release -lRealtimeGisMap
 }
 
 # Cesium 闈欐€佹枃浠舵牴鐩綍

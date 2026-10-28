@@ -127,6 +127,19 @@ win32 {
     QMAKE_POST_LINK += if not exist $$CONFIG_DIR mkdir $$CONFIG_DIR &&
     QMAKE_POST_LINK += copy /Y $$shell_path($$PWD/Config/IniConfig.ini) $$CONFIG_DIR &&
 
+    # GisServer 通过 Qt SQL/ODBC 读取辐射源特征和图片，运行目录也需要驱动文件。
+    CONFIG(debug, debug|release) {
+        SQL_DLL = Qt5Sqld.dll
+        ODBC_DLL = qsqlodbcd.dll
+    } else {
+        SQL_DLL = Qt5Sql.dll
+        ODBC_DLL = qsqlodbc.dll
+    }
+    SQL_DRIVER_DIR = $$shell_path($$DESTDIR/sqldrivers)
+    QMAKE_POST_LINK += copy /Y $$shell_path($$[QT_INSTALL_BINS]/$$SQL_DLL) $$shell_path($$DESTDIR) &&
+    QMAKE_POST_LINK += if not exist $$SQL_DRIVER_DIR mkdir $$SQL_DRIVER_DIR &&
+    QMAKE_POST_LINK += copy /Y $$shell_path($$[QT_INSTALL_PLUGINS]/sqldrivers/$$ODBC_DLL) $$SQL_DRIVER_DIR &&
+
 }
 
 # ===============================

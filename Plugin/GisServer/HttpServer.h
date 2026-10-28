@@ -44,6 +44,12 @@ private:
     void handleAiChat(QTcpSocket *socket, const QString &body);
     void handleRadiationMeta(QTcpSocket *socket);
     void handleRadiationPoints(QTcpSocket *socket, const QString &queryString);
+    /** 将每组代表观测值与数据库特征比较，返回类型和图片编号。 */
+    void handleRadiationClassify(QTcpSocket *socket, const QString &body);
+    /** 按图片编号从数据库取出原始图片供右侧详情面板显示。 */
+    void handleRadiationImage(QTcpSocket *socket, const QString &queryString);
+    /** 发送数据库图片的二进制响应。 */
+    void sendRadiationImage(QTcpSocket *socket, const QByteArray &body, const QByteArray &mimeType);
     void sendBinaryResponse(QTcpSocket *socket, const QByteArray &body);
     void sendResponse(QTcpSocket *socket, int statusCode, const QJsonObject &json, bool isCors);
     void sendMission(QTcpSocket *socket, int statusCode, const QJsonObject &json);

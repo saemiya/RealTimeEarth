@@ -193,6 +193,31 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .radiation-group-title { display: flex; justify-content: space-between; gap: 6px; color: #e1edf6; }
 .radiation-group-title strong { font-size: 13px; }
 .radiation-group-metrics { display: block; margin-top: 3px; color: #8fa8bb; font-size: 11px; line-height: 1.5; }
+.radiation-group-classification { display: block; margin-top: 3px; color: #79dbaa; font-size: 12px; }
+.radiation-group-classification.unmatched { color: #a7bac8; }
+/* 数据库候选图片与当前组参数固定在右侧，不挤压地图和左侧分类列表。 */
+.radiation-detail-panel {
+    position: fixed; z-index: 1650; top: 42px; right: 44px; width: 300px;
+    max-height: calc(100vh - 146px); box-sizing: border-box; overflow: hidden;
+    display: flex; flex-direction: column; border: 1px solid #354c60; border-radius: 3px;
+    background: rgba(20, 31, 43, .98); color: #dce6ef; font-size: 13px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .48);
+}
+.radiation-detail-panel[hidden] { display: none; }
+.radiation-detail-head { display: flex; align-items: center; min-height: 34px; padding: 0 10px; border-bottom: 1px solid #334858; background: #243443; }
+.radiation-detail-head strong { flex: 1; color: #8ed6ed; }
+.radiation-detail-head button { border: 0; background: transparent; color: #b4c6d3; font-size: 21px; cursor: pointer; }
+.radiation-detail-body { overflow-y: auto; padding: 10px; scrollbar-color: #52728c #1d2c39; }
+.radiation-detail-image-box { height: 162px; display: grid; place-items: center; overflow: hidden; border: 1px solid #32485a; background: #101d29; color: #8fa8bb; }
+.radiation-detail-image-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.radiation-detail-image-box img[hidden] { display: none; }
+.radiation-detail-type { margin-top: 10px; color: #e7f1f7; font-weight: 600; font-size: 15px; }
+.radiation-detail-badge { display: inline-block; margin: 7px 0; padding: 3px 6px; border: 1px solid #496277; color: #9eb3c3; font-size: 11px; }
+.radiation-detail-badge.verified { border-color: #36825a; color: #8decaf; }
+.radiation-detail-fields { display: grid; grid-template-columns: 95px 1fr; margin: 4px 0 0; }
+.radiation-detail-fields dt, .radiation-detail-fields dd { margin: 0; padding: 6px 4px; border-bottom: 1px solid #2d3e4c; overflow-wrap: anywhere; }
+.radiation-detail-fields dt { color: #90a9bb; }
+.radiation-detail-fields dd { color: #dce9f2; }
 .mission-header-status {
     margin-left: auto; display: flex; align-items: center; gap: 7px;
     font-size: 12px; color: #a8bbca;
@@ -591,6 +616,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     .mission-read-data { padding: 0 6px; }
     .mission-read-data span { display: none; }
     .radiation-read-panel { left: 8px; width: min(320px, calc(100vw - 16px)); }
+    .radiation-detail-panel { right: 8px; top: 75px; width: min(300px, calc(100vw - 16px)); }
     .mission-global-search { width: 130px; }
     #satControlRail { left: 8px; width: 238px; top: 72px; max-height: calc(100vh - 160px); }
     #mapQuickTools { left: 8px; }

@@ -7,10 +7,14 @@ var App = window.App || {};
     var RECORDS_PER_CHUNK = 16384;
     var SAMPLES_PER_SOURCE = 3000;
     var importVersion = 0;
+    var categoryNames = { aircraft: "飞机", ship: "舰船", vessel: "舰船",
+        uav: "无人机", usv: "无人水面艇", helicopter: "直升机",
+        satellite: "卫星", ground_radar: "地面雷达" };
 
     function element(id) { return document.getElementById(id); }
     function formatCount(value) { return value.toLocaleString("zh-CN"); }
     function status(message) { element("radiationReadStatus").textContent = message; }
+    function categoryName(value) { return categoryNames[value] || value || "未知类型"; }
 
     function readChunk(file, start, end) {
         // FileReader 兼容桌面端所用的 Qt WebEngine；每次只保留约 5.7 MB 缓冲。
@@ -26,6 +30,7 @@ var App = window.App || {};
         return {
             rfMHz: view.getUint32(offset + 36, false) / 10,
             pwNs: view.getUint32(offset + 228, false),
+            priNs: view.getUint32(offset + 84, false),
             priUs: view.getUint32(offset + 84, false) / 1000,
             doaAz: view.getInt16(offset + 280, false) / 10,
             doaEl: view.getInt16(offset + 282, false) / 10
@@ -58,11 +63,23 @@ var App = window.App || {};
                     if (groups.size >= 64) { ++invalid; continue; }
                     group = {
                         id: id, count: 0, located: 0, samples: [],
+                        matchObservations: [], firstToa: 0, lastToa: 0,
                         metrics: firstMetrics(view, offset)
                     };
                     groups.set(id, group);
                 }
                 ++group.count;
+                var timestamp = view.getUint32(offset + 8, false);
+                if (group.count === 1) group.firstToa = timestamp;
+                group.lastToa = view.getUint32(offset + 12, false);
+                // 留下每组最早与最新的少量观测值供数据库匹配，不上传原始二进制文件。
+                var observations = group.matchObservations;
+                if (group.count <= 2) observations.push(firstMetrics(view, offset));
+                else if (observations.length < 4) observations.push(firstMetrics(view, offset));
+                else {
+                    observations[2] = observations[3];
+                    observations[3] = firstMetrics(view, offset);
+                }
                 if (view.getUint8(offset + 284) !== 1) continue;
                 var lon = view.getInt32(offset + 288, false) / 1e6;
                 var lat = view.getInt32(offset + 292, false) / 1e6;
@@ -93,6 +110,118 @@ var App = window.App || {};
         list.forEach(function (group) { group.samples.length = Math.min(group.samples.length, sampleLimit); });
         return { groups: list, total: total, invalid: invalid };
     }
+
+    // 将各组的有限观测值送到本地后端；返回值只保存候选类型与图片编号。
+    App.classifyRadiationGroups = async function (groups) {
+        var payload = groups.map(function (group) {
+            var observations = group.matchObservations;
+            if (!observations || !observations.length) observations = group.metrics ? [group.metrics] : [];
+            return {
+                id: group.id,
+                observations: observations.map(function (item) {
+                    return {
+                        rfMHz: item.rfMHz,
+                        pwNs: item.pwNs,
+                        priNs: item.priNs === undefined ? Math.round(item.priUs * 1000) : item.priNs,
+                        doaAz: item.doaAz,
+                        doaEl: item.doaEl
+                    };
+                })
+            };
+        });
+        try {
+            var response = await fetch("/api/radiation/classify", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ groups: payload }), cache: "no-store"
+            });
+            var data = await response.json();
+            if (!response.ok) throw new Error(data.error || "HTTP " + response.status);
+            if (!Array.isArray(data.groups) || data.groups.length !== groups.length)
+                throw new Error("数据库返回的分组数量不正确");
+            var byId = new Map(data.groups.map(function (result) { return [Number(result.id), result]; }));
+            var matched = 0;
+            groups.forEach(function (group) {
+                if (!byId.has(group.id)) throw new Error("数据库返回的分组编号不完整");
+                group.classification = byId.get(group.id);
+                group.matchedType = group.classification.matched ?
+                    categoryName(group.classification.deviceCategory) : null;
+                group.classificationStatus = group.classification.matched ? "matched" : "unmatched";
+                if (group.classification.matched) ++matched;
+            });
+            return { matched: matched, error: "" };
+        } catch (error) {
+            groups.forEach(function (group) {
+                group.classification = null;
+                group.matchedType = null;
+                group.classificationStatus = "error";
+            });
+            return { matched: 0, error: error.message };
+        }
+    };
+
+    // 在详情面板中显示分类结果和选中组的原始观测摘要。
+    function showRadiationDetail(group) {
+        var panel = element("radiationDetailPanel");
+        if (!group) { panel.hidden = true; return; }
+        panel.hidden = false;
+        element("radiationDetailTitle").textContent = group.name || "辐射源 " + group.id;
+        var match = group.classification;
+        element("radiationDetailType").textContent = match && match.matched ?
+            match.deviceNameZh + " · " + group.matchedType : "设备类型未确定";
+        var badge = element("radiationDetailBadge");
+        badge.classList.toggle("verified", Boolean(match && match.verified));
+        badge.textContent = match && match.matched ?
+            (match.verified ? "已核实特征" : "模拟特征候选 · 需人工核实") :
+            group.classificationStatus === "error" ? "数据库比对不可用" : "数据库未匹配";
+        var image = element("radiationDetailImage");
+        var empty = element("radiationDetailImageEmpty");
+        image.onload = null;
+        image.onerror = null;
+        image.removeAttribute("src");
+        image.hidden = true;
+        empty.hidden = false;
+        empty.textContent = match && match.matched ? "正在读取数据库图片…" : "暂无匹配图片";
+        if (match && match.matched && Number.isInteger(match.imageId)) {
+            image.onload = function () { image.hidden = false; empty.hidden = true; };
+            image.onerror = function () { image.hidden = true; empty.hidden = false; empty.textContent = "数据库图片读取失败"; };
+            image.src = "/api/radiation/image?id=" + encodeURIComponent(match.imageId);
+        }
+
+        var fields = element("radiationDetailFields");
+        fields.textContent = "";
+        function addField(label, value) {
+            var key = document.createElement("dt"), content = document.createElement("dd");
+            key.textContent = label;
+            content.textContent = String(value);
+            fields.appendChild(key);
+            fields.appendChild(content);
+        }
+        addField("辐射源编号", group.id);
+        addField("记录数量", formatCount(group.count));
+        addField("有效定位", formatCount(group.located === undefined ? group.count : group.located));
+        var location = group.centerLon !== undefined && group.centerLat !== undefined ?
+            { lon: Number(group.centerLon), lat: Number(group.centerLat) } :
+            group.samples && group.samples.length ? group.samples[0] : null;
+        if (location && Number.isFinite(location.lon) && Number.isFinite(location.lat))
+            addField(group.centerLon === undefined ? "采样位置" : "轨迹中心",
+                location.lon.toFixed(4) + "° / " + location.lat.toFixed(4) + "°");
+        if (group.metrics) {
+            addField("RF", group.metrics.rfMHz + " MHz");
+            addField("PW", group.metrics.pwNs + " ns");
+            addField("PRI", group.metrics.priUs + " μs");
+            addField("DOA", group.metrics.doaAz + "° / " + group.metrics.doaEl + "°");
+        }
+        if (group.firstToa) addField("首次截获", new Date(group.firstToa * 1000).toLocaleString("zh-CN"));
+        if (group.lastToa) addField("最新截获", new Date(group.lastToa * 1000).toLocaleString("zh-CN"));
+        if (match && match.matched) {
+            addField("比对记录", match.matchedObservations + " / " + match.testedObservations);
+            addField("候选排序分", Number(match.rankingScore).toFixed(1) + "（非置信度）");
+            addField("特征来源", match.featureOrigin);
+        }
+    }
+
+    // 允许用户关闭右侧图片与参数卡片，地图选中状态保持不变。
+    App.closeRadiationDetail = function () { element("radiationDetailPanel").hidden = true; };
 
     function renderGroups(groups) {
         var container = element("radiationSourceGroups");
@@ -146,10 +275,18 @@ var App = window.App || {};
                 (group.carrierType ? group.carrierType + " · " : "") +
                 "RF " + group.metrics.rfMHz + " MHz · PW " + group.metrics.pwNs +
                 " ns · PRI " + group.metrics.priUs + " μs · DOA " + group.metrics.doaAz +
-                "°/" + group.metrics.doaEl + "° · 定位 " + formatCount(group.located) :
+                "°/" + group.metrics.doaEl + "° · 定位 " +
+                formatCount(group.located === undefined ? group.count : group.located) :
                 "项目样例 · 可独立控制地图点位";
+            var classification = document.createElement("small");
+            classification.className = "radiation-group-classification";
+            classification.classList.toggle("unmatched", group.classificationStatus !== "matched");
+            classification.textContent = group.classificationStatus === "matched" ?
+                "数据库候选：" + group.classification.deviceNameZh + "（" + group.matchedType + "）" :
+                group.classificationStatus === "error" ? "数据库比对不可用" : "数据库未匹配";
             copy.appendChild(title);
             copy.appendChild(metrics);
+            copy.appendChild(classification);
             select.appendChild(dot);
             select.appendChild(copy);
             row.appendChild(select);
@@ -178,6 +315,8 @@ var App = window.App || {};
             if (rowRect.top < listRect.top) container.scrollTop -= listRect.top - rowRect.top;
             else if (rowRect.bottom > listRect.bottom) container.scrollTop += rowRect.bottom - listRect.bottom;
         }
+        var currentGroups = App.currentRadiationGroups || [];
+        showRadiationDetail(currentGroups.find(function (group) { return Number(group.id) === selectedId; }));
     };
 
     App.onRadiationVisibilityChanged = function (active, visibility) {
@@ -227,14 +366,23 @@ var App = window.App || {};
         try {
             var result = await classify(file, version);
             if (!result || version !== importVersion) return;
+            status("文件读取完成，正在与辐射源特征数据库比对…");
+            var classification = await App.classifyRadiationGroups(result.groups);
+            if (version !== importVersion) return;
+            App.currentRadiationGroups = result.groups;
             App.renderLocalRadiationData(result.groups, result.total - result.invalid, file.name);
             renderGroups(result.groups);
             var summary = element("radiationReadSummary");
             summary.hidden = false;
             summary.textContent = result.groups.length + " 组辐射源 · " +
                 formatCount(result.total - result.invalid) + " 条有效记录" +
-                (result.invalid ? " · " + formatCount(result.invalid) + " 条无效" : "");
-            status("读取完成；点击分类查看 TOA 轨迹，滑块控制对应点位显隐。");
+                (result.invalid ? " · " + formatCount(result.invalid) + " 条无效" : "") +
+                (classification.error ? " · 数据库不可用" :
+                    " · 匹配 " + classification.matched + " / " + result.groups.length + " 组");
+            status(classification.error ?
+                "已读取文件；数据库比对失败：" + classification.error :
+                "读取完成；数据库匹配 " + classification.matched + " / " + result.groups.length +
+                " 组。点击分类查看图片、参数与 TOA 轨迹。");
         } catch (error) {
             if (version === importVersion) {
                 element("radiationFileName").textContent = previousName;
@@ -248,13 +396,18 @@ var App = window.App || {};
 
     App.onServerRadiationRestored = function (meta) {
         ++importVersion;
+        App.currentRadiationGroups = meta.sources;
         element("radiationFileName").textContent = "项目样例：" + formatCount(meta.totalRecords) + " 条记录";
         var summary = element("radiationReadSummary");
         summary.hidden = false;
         summary.textContent = meta.sources.length + " 组辐射源 · " +
-            formatCount(meta.totalRecords) + " 条模拟记录";
+            formatCount(meta.totalRecords) + " 条模拟记录" +
+            (meta.classificationError ? " · 数据库不可用" :
+                " · 匹配 " + (meta.classifiedCount || 0) + " / " + meta.sources.length + " 组");
         element("radiationReadProgress").hidden = true;
         renderGroups(meta.sources);
-        status("已加载项目样例；点击分类查看 TOA 轨迹，滑块控制显隐。");
+        status(meta.classificationError ? "已加载项目样例；数据库比对失败：" + meta.classificationError :
+            "已加载项目样例；数据库匹配 " + (meta.classifiedCount || 0) + " / " +
+            meta.sources.length + " 组。点击分类查看图片和参数。");
     };
 })();

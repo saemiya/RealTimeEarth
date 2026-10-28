@@ -1,13 +1,13 @@
 # 项目结构与功能说明
 
-更新日期：2026-10-27。本文按当前源码和本次入口调整整理；“已下线”表示不再参与构建或运行，不代表磁盘上的历史文件已经删除。
+更新日期：2026-10-28。本文按当前源码和本次入口调整整理；“已下线”表示不再参与构建或运行，不代表磁盘上的历史文件已经删除。
 
 ## 项目结构
 
 | 路径 | 作用 |
 | --- | --- |
 | `RealTimeGISMap.pro` | qmake 顶层工程，按 `lib` → `Plugin` → `Main` 顺序构建。 |
-| `lib/` | 通用库：INI 配置、插件接口与消息总线、自定义控件、消息框、线程/文件工具、SocketManager。 |
+| `lib/` | 通用库：INI 配置、`realtime_gis_map` 数据库访问、插件接口与消息总线、自定义控件、消息框、线程/文件工具、SocketManager。 |
 | `Plugin/GisServer/` | 当前唯一参与构建的插件，提供态势地球、HTTP/WebSocket 服务和卫星数据处理。 |
 | `Main/` | `DemoMain` 主程序、Cesium 页面、前端脚本、样式、模型及运行配置。 |
 | `include/` | 遥测、卫星和业务帧的二进制协议结构。 |
@@ -35,6 +35,7 @@
 | 轨道计算 | 导入 OMM 目录，使用 SGP4/Worker 计算卫星位置、运动和轨道显示；提供过境预测相关代码。 | `Main/js/ommImporter.js`、`Main/js/sgp4.js`、`Main/js/sgp4Worker.js`、`Main/js/targetPlot.js` |
 | 实时数据 | 从 KeepTrack 获取卫星数据并分批推送到前端；监听 UDP 60003，解析 `SatelliteStruct` 后通过 WebSocket 广播。 | `Plugin/GisServer/KeepTrackFetcher.cpp`、`Plugin/GisServer/MainWindow.cpp`、`Plugin/GisServer/WsServer.cpp` |
 | 辐射源数据 | 启动时不读取模拟辐射源；顶部“读取数据”可分块读取本机 `RadiationSourceDesc` 二进制文件，按源编号统计 RF/PW/PRI/DOA 和数量，逐组控制点位显示。点击分类可按首次截获时间显示呼吸高亮轨迹，并跳转至该组中心上方 200 km。项目样例包含 32 部模拟载体，每部 12–30 条连续运动观测，仅在手动点击“加载项目样例”后读取。 | `Main/js/radiationSources.js`、`Main/js/radiationFile.js`、`Plugin/GisServer/HttpServer.cpp` |
+| 辐射源特征库 | MySQL `realtime_gis_map` 中按图片与数值特征分表保存 16 张设备示意图及模拟 RF/PW/PRI/DOA 范围；加载辐射源文件或项目样例时逐组对比数据库并记录候选类型，点击分组后在右侧按需读取数据库图片并展示 RF/PW/PRI/DOA 等数据。未匹配或数据库不可用时明确提示。现有映射仅为未经真实设备验证的演示数据。 | `lib/RealtimeGisMap/`、`Plugin/GisServer/HttpServer.cpp`、`Main/js/radiationFile.js`、`db/radiation_source_catalog.sql` |
 | 地图工具与标绘 | 分组标绘面板提供飞向指定位置、距离/面积测量、复制坐标；点、线、面、圆、文字及军标绘制；军标面板支持按项删除和删除最近军标；标绘 JSON 导入/导出。 | `Main/index.html`、`Main/js/app.js`、`Main/js/PlotManager.js` |
 | AI 地球控制 | 前端对话面板调用本地 `/api/ai/chat`；后端读取 INI 中的兼容接口配置，解析地图控制指令。 | `Main/js/aiChat.js`、`Plugin/GisServer/AiChatService.cpp` |
 | 本地接口 | HTTP 静态资源及 `/api/ping`、`/api/data`、`/api/clear`、`/api/satellite`、`/api/satellites`、`/api/catalog`、`/api/keeptrack/fetch`、`/api/ai/chat`；WebSocket 推送实时状态。 | `Plugin/GisServer/HttpServer.cpp`、`Plugin/GisServer/WsServer.cpp` |
@@ -52,6 +53,7 @@
 ## 构建与运行依赖
 
 - Qt 5（工程使用 Widgets、WebEngine、Network、WebSockets 等模块），qmake 构建。
+- `lib/RealtimeGisMap` 另外使用 Qt SQL；连接 MySQL 需要 `QMYSQL` 插件，或 Windows 上的 `QODBC` 插件与 MySQL ODBC 8.0 Unicode 驱动。
 - CesiumJS 位于 `Main/node_modules/cesium/`，态势页面通过本地 HTTP 服务读取静态资源。
 - Windows 构建还需要 MSVC 或 MinGW，以及项目内的 Npcap SDK 链接库。
 - 本次调整后主程序不再要求 Node.js 来启动 Ground 的两个辅助服务。

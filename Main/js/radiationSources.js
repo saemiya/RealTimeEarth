@@ -417,6 +417,13 @@ var App = window.App || {};
                 throw new Error("项目样例清单格式错误");
             }
             if (requestedAt !== requestId) return;
+            if (App.classifyRadiationGroups) {
+                if (readStatus) readStatus.textContent = "项目样例已读取，正在与数据库比对…";
+                var classification = await App.classifyRadiationGroups(serverMeta.sources);
+                if (requestedAt !== requestId) return;
+                serverMeta.classifiedCount = classification.matched;
+                serverMeta.classificationError = classification.error;
+            }
             localMode = false;
             sourcePrimitives.clear();
             sourceVisibility.clear();
