@@ -67,7 +67,7 @@
                 },
                 label: {
                     text: "#" + (idx + 1),
-                    font: "12px Microsoft YaHei",
+                    font: "14px Microsoft YaHei",
                     fillColor: Cesium.Color.WHITE,
                     outlineColor: Cesium.Color.BLACK,
                     outlineWidth: 2,

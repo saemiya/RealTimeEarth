@@ -4,6 +4,9 @@
 #include <QFileInfo>
 #include <QMimeDatabase>
 #include <QJsonParseError>
+#include <QUrlQuery>
+#include <QVector>
+#include <cmath>
 
 HttpServer::HttpServer(QObject *parent)
     : QTcpServer(parent),
@@ -44,6 +47,10 @@ void HttpServer::setOmmFilePath(const QString &path)
 void HttpServer::setStaticRootDir(const QString &dirPath)
 {
     m_staticRoot = QDir::cleanPath(dirPath);
+    // Main 的上级 data 目录保存 348 字节定长记录，绝不作为静态文件直接暴露。
+    QDir parent(m_staticRoot);
+    m_radiationBinaryPath = QDir::cleanPath(parent.filePath("../data/radiation_sources_desc.bin"));
+    m_radiationManifestPath = QDir::cleanPath(parent.filePath("../data/radiation_sources_manifest.json"));
     qDebug() << "[HTTP] static root:" << m_staticRoot;
 }
 
@@ -162,10 +169,166 @@ void HttpServer::handleRequest(QTcpSocket *socket, const QByteArray &data)
     {
         handleAiChat(socket, body);
     }
+    else if (path == "/api/radiation/meta" && method == "GET")
+    {
+        handleRadiationMeta(socket);
+    }
+    else if (path == "/api/radiation/points" && method == "GET")
+    {
+        handleRadiationPoints(socket, queryString);
+    }
     else
     {
         serveStaticFile(socket, path);
     }
+}
+
+namespace {
+quint16 readBe16(const char *p) {
+    return (quint16(quint8(p[0])) << 8) | quint8(p[1]);
+}
+quint32 readBe32(const char *p) {
+    return (quint32(quint8(p[0])) << 24) | (quint32(quint8(p[1])) << 16) |
+           (quint32(quint8(p[2])) << 8) | quint8(p[3]);
+}
+void appendLe32(QByteArray &out, quint32 value) {
+    for (int i = 0; i < 4; ++i) out.append(char((value >> (8 * i)) & 0xff));
+}
+bool validRadiationManifest(const QJsonObject &meta, qint64 binarySize) {
+    const QJsonArray sources = meta.value("sources").toArray();
+    if (meta.value("recordSize").toInt() != 348 || meta.value("sourceCount").toInt() != 32 ||
+        sources.size() != 32) return false;
+    int cursor = 0;
+    for (int i = 0; i < sources.size(); ++i) {
+        const QJsonObject source = sources.at(i).toObject();
+        const int count = source.value("count").toInt();
+        if (source.value("id").toInt() != i + 1 || source.value("startRecord").toInt() != cursor ||
+            count < 12 || count > 30) return false;
+        cursor += count;
+    }
+    return cursor == meta.value("totalRecords").toInt() && binarySize == qint64(cursor) * 348;
+}
+}
+
+void HttpServer::handleRadiationMeta(QTcpSocket *socket)
+{
+    QFile file(m_radiationManifestPath);
+    QFileInfo binary(m_radiationBinaryPath);
+    if (!file.open(QIODevice::ReadOnly) || !binary.exists()) {
+        sendResponse(socket, 404, {{"error", "radiation data is missing; run the generator"}}, false);
+        return;
+    }
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    QJsonObject meta = doc.object();
+    if (!validRadiationManifest(meta, binary.size())) {
+        sendResponse(socket, 500, {{"error", "radiation data and manifest do not match"}}, false);
+        return;
+    }
+    meta["pointRecordSize"] = 21;
+    sendResponse(socket, 200, meta, false);
+}
+
+void HttpServer::handleRadiationPoints(QTcpSocket *socket, const QString &queryString)
+{
+    QFile manifestFile(m_radiationManifestPath);
+    QFile dataFile(m_radiationBinaryPath);
+    if (!manifestFile.open(QIODevice::ReadOnly) || !dataFile.open(QIODevice::ReadOnly)) {
+        sendResponse(socket, 404, {{"error", "radiation data is missing; run the generator"}}, false);
+        return;
+    }
+    const QJsonObject meta = QJsonDocument::fromJson(manifestFile.readAll()).object();
+    if (!validRadiationManifest(meta, dataFile.size())) {
+        sendResponse(socket, 500, {{"error", "radiation data and manifest do not match"}}, false);
+        return;
+    }
+    const QUrlQuery query(queryString);
+    const QStringList names = {"west", "south", "east", "north"};
+    double bounds[] = {-180, -90, 180, 90};
+    bool anyBound = false;
+    for (const QString &name : names) anyBound |= query.hasQueryItem(name);
+    if (anyBound) {
+        for (int i = 0; i < 4; ++i) {
+            bool ok = false;
+            bounds[i] = query.queryItemValue(names[i]).toDouble(&ok);
+            if (!ok || !std::isfinite(bounds[i])) {
+                sendResponse(socket, 400, {{"error", "invalid bounds"}}, false);
+                return;
+            }
+        }
+    }
+    const double west = bounds[0], south = bounds[1], east = bounds[2], north = bounds[3];
+    if (west < -180 || east > 180 || south < -90 || north > 90 || west >= east || south >= north) {
+        sendResponse(socket, 400, {{"error", "invalid bounds"}}, false);
+        return;
+    }
+    bool limitOk = true;
+    const int requested = query.hasQueryItem("maxPoints")
+        ? query.queryItemValue("maxPoints").toInt(&limitOk) : 80000;
+    if (!limitOk) {
+        sendResponse(socket, 400, {{"error", "invalid maxPoints"}}, false);
+        return;
+    }
+    const int limit = qBound(1, requested, 80000);
+    QVector<QJsonObject> visible;
+    for (const QJsonValue &value : meta.value("sources").toArray()) {
+        const QJsonObject source = value.toObject();
+        const double lon = source.value("centerLon").toDouble();
+        const double lat = source.value("centerLat").toDouble();
+        const double rx = source.value("lonRadius").toDouble();
+        const double ry = source.value("latRadius").toDouble();
+        if (rx > 0 && ry > 0 && lon + rx >= west && lon - rx <= east &&
+            lat + ry >= south && lat - ry <= north) visible.append(source);
+    }
+    QByteArray out;
+    // Match the Node endpoint's 21-byte point record, including time and altitude.
+    out.reserve(limit * 21);
+    char record[348];
+    int written = 0;
+    for (const QJsonObject &source : visible) {
+        const int id = source.value("id").toInt();
+        const int count = source.value("count").toInt();
+        if (id < 1 || id > 32 || count < 12 || count > 30) continue;
+        const double lon = source.value("centerLon").toDouble();
+        const double lat = source.value("centerLat").toDouble();
+        const double rx = source.value("lonRadius").toDouble();
+        const double ry = source.value("latRadius").toDouble();
+        const double dx = qMax(0.0, qMin(east, lon + rx) - qMax(west, lon - rx));
+        const double dy = qMax(0.0, qMin(north, lat + ry) - qMax(south, lat - ry));
+        const double fraction = dx * dy / (4 * rx * ry);
+        const int budget = qMax(1, limit / visible.size());
+        const int stride = qMax(1, int(std::ceil(count * fraction / budget)));
+        for (int observation = 0; observation < count && written < limit; observation += stride) {
+            const qint64 offset = (qint64(source.value("startRecord").toInt()) + observation) * 348;
+            if (!dataFile.seek(offset) || dataFile.read(record, 348) != 348) {
+                sendResponse(socket, 500, {{"error", "radiation record read failed"}}, false);
+                return;
+            }
+            if (readBe16(record) != 0x55aa || readBe16(record + 346) != 0xaa55 ||
+                readBe16(record + 2) != id || quint8(record[284]) != 1) continue;
+            const qint32 recordLon = qint32(readBe32(record + 288));
+            const qint32 recordLat = qint32(readBe32(record + 292));
+            if (recordLon < west * 1e6 || recordLon > east * 1e6 ||
+                recordLat < south * 1e6 || recordLat > north * 1e6) continue;
+            out.append(char(id));
+            appendLe32(out, quint32(recordLon));
+            appendLe32(out, quint32(recordLat));
+            appendLe32(out, readBe32(record + 4));
+            appendLe32(out, readBe32(record + 8));
+            appendLe32(out, readBe32(record + 296));
+            ++written;
+        }
+    }
+    sendBinaryResponse(socket, out);
+}
+
+void HttpServer::sendBinaryResponse(QTcpSocket *socket, const QByteArray &body)
+{
+    QByteArray headers = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n";
+    headers += "Content-Length: " + QByteArray::number(body.size()) + "\r\n";
+    headers += "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+    socket->write(headers);
+    socket->write(body);
+    socket->disconnectFromHost();
 }
 
 void HttpServer::handlePostData(QTcpSocket *socket, const QString &body)

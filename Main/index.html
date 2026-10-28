@@ -16,8 +16,8 @@
     </script>
     <link rel="stylesheet" href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css" />
     <!-- 先加载原有控件样式，再加载卫星态势主题覆盖层。 -->
-    <link rel="stylesheet" href="/css/main.css?v=24" />
-    <link rel="stylesheet" href="/css/mission-shell.css?v=19" />
+    <link rel="stylesheet" href="/css/main.css?v=25" />
+    <link rel="stylesheet" href="/css/mission-shell.css?v=24" />
 </head>
 <body>
     <div id="cesiumContainer"></div>
@@ -40,11 +40,27 @@
             <button type="button" class="active" data-workspace="situation" onclick="App.missionSetWorkspace('situation')">◉ <span>卫星态势</span></button>
             <button type="button" data-workspace="assistant" onclick="App.missionSetWorkspace('assistant')">✦ <span>AI 助手</span></button>
         </nav>
+        <button id="btnReadRadiationData" class="mission-read-data" type="button" title="读取本地辐射源数据" aria-label="读取数据" aria-controls="radiationReadPanel" aria-expanded="false" onclick="App.toggleRadiationReadPanel()">▤ <span>读取数据</span></button>
         <div class="mission-header-status"><span class="live-dot"></span><span>实时态势</span></div>
     </header>
 
+    <section id="radiationReadPanel" class="radiation-read-panel" hidden aria-label="读取本地辐射源数据">
+        <div class="radiation-read-head"><strong>读取辐射源数据</strong><button type="button" title="关闭" onclick="App.toggleRadiationReadPanel(false)">×</button></div>
+        <div class="radiation-read-actions">
+            <button type="button" onclick="document.getElementById('radiationFileInput').click()">选择本地文件</button>
+            <button type="button" onclick="App.restoreServerRadiationData()">加载项目样例</button>
+            <input id="radiationFileInput" type="file" accept=".bin,.dat,application/octet-stream" hidden onchange="App.importRadiationFile(event)" />
+        </div>
+        <p id="radiationFileName" class="radiation-file-name">请选择 RadiationSourceDesc 二进制文件</p>
+        <p id="radiationReadStatus" role="status">按辐射源编号分类；文件仅在本机分块读取。</p>
+        <progress id="radiationReadProgress" max="100" value="0" hidden></progress>
+        <div id="radiationReadSummary" class="radiation-read-summary" hidden></div>
+        <div id="radiationVisibilitySummary" class="radiation-visibility-summary" hidden></div>
+        <div id="radiationSourceGroups" class="radiation-source-groups" aria-label="辐射源分类"></div>
+    </section>
+
     <div id="mapQuickTools" aria-label="地图快捷工具">
-        <button id="btnToggleSatelliteRail" class="active" type="button" title="隐藏关注目标 · 卫星" aria-label="显示或隐藏关注目标 · 卫星" aria-controls="satControlRail" aria-expanded="true" onclick="App.missionToggleSatelliteRail()">▥</button>
+        <button id="btnToggleSatelliteRail" type="button" title="显示关注目标 · 卫星" aria-label="显示或隐藏关注目标 · 卫星" aria-controls="satControlRail" aria-expanded="false" onclick="App.missionToggleSatelliteRail()">▥</button>
         <button type="button" title="卫星类型" onclick="App.missionSetListTab('types')">▤</button>
         <button type="button" title="星座控制" onclick="App.missionSetListTab('constellations')">▦</button>
         <button type="button" title="标绘工具" onclick="App.toggleDrawer('plot')">✎</button>
@@ -90,7 +106,7 @@
         </div>
     </div>
 
-    <div id="satControlRail" aria-label="satellite visibility controls">
+    <div id="satControlRail" style="display:none;" aria-label="satellite visibility controls">
         <div class="sat-control-handle" aria-hidden="true">卫星控制</div>
         <div class="rail-title"><span>← 关注目标 · 卫星</span><div class="rail-title-actions"><span class="rail-title-count" id="satListCount">0</span><button class="panel-close" type="button" title="关闭关注目标 · 卫星" aria-label="关闭关注目标 · 卫星" onclick="App.missionToggleSatelliteRail(false)">×</button></div></div>
         <div class="rail-tabs" role="tablist" aria-label="卫星目录视图">
@@ -141,7 +157,7 @@
     </div>
 
     <!-- 未选择目标时显示总览，选中卫星后由 missionShell.js 切换为 detailPanel。 -->
-    <div id="overviewPanel" class="mission-detail-card">
+    <div id="overviewPanel" class="mission-detail-card" style="display:none;">
         <div class="overview-head"><span class="live-dot"></span><strong>卫星控制总览</strong><span class="overview-status">实时</span><button class="panel-close" type="button" title="关闭卫星控制总览" aria-label="关闭卫星控制总览" onclick="App.missionToggleInfoPanel(false)">×</button></div>
         <div class="overview-orbit-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit-planet"></span><span class="orbit-satellite">✦</span></div>
         <div class="overview-intro"><strong>等待选定卫星</strong><span>从左侧目录选择目标，查看轨道与运行信息</span></div>
@@ -183,14 +199,17 @@
     </div>
 
     <div id="rightToolbar">
-        <button id="btnToggleInfoPanel" class="rtb-btn panel-toggle active" type="button" title="隐藏卫星信息面板" aria-label="显示或隐藏卫星信息面板" aria-controls="overviewPanel detailPanel" aria-expanded="true" onclick="App.missionToggleInfoPanel()">▣</button>
+        <button id="btnToggleInfoPanel" class="rtb-btn panel-toggle" type="button" title="显示卫星信息面板" aria-label="显示或隐藏卫星信息面板" aria-controls="overviewPanel detailPanel" aria-expanded="false" onclick="App.missionToggleInfoPanel()">▣</button>
         <div class="rtb-btn" data-drawer="plot" title="标绘工具" onclick="App.toggleDrawer('plot')">✎</div>
         <div class="rtb-btn" data-drawer="milplot" title="军标态势" onclick="App.toggleDrawer('milplot')">⌁</div>
         <div class="rtb-btn rtb-ai" title="AI 助手" onclick="App.missionSetWorkspace('assistant')">✦</div>
+        <button id="btnRadiationLayer" class="rtb-btn" type="button" title="尚未读取辐射源" aria-label="显示或隐藏辐射源" aria-pressed="false" onclick="App.toggleRadiationLayer()">◉</button>
         <div id="sceneModeControlSlot" class="rtb-scene-mode" aria-label="切换 2D 或 3D 地球"></div>
         <button id="btnGlobeRotation" class="rtb-btn active" type="button" title="关闭地球旋转" aria-label="关闭地球旋转" aria-pressed="true" onclick="App.toggleGlobeRotation()">⟳</button>
         <div id="baseLayerControlSlot" class="rtb-base-layer" aria-label="底图切换"></div>
+        <button id="btnWorldLabels" class="rtb-btn" type="button" title="显示或隐藏全球地名与边界" aria-label="显示或隐藏全球地名与边界" aria-pressed="false" onclick="App.toggleWorldLabels()">地</button>
     </div>
+    <a id="worldMapAttribution" href="https://www.tianditu.gov.cn/" target="_blank" rel="noopener noreferrer" hidden>地名与境界 © 天地图</a>
 
     <div id="missionTimeline" aria-label="实时态势时间轴">
         <div class="timeline-top"><span id="missionClock">--:--:--</span><span class="timeline-live"><span class="live-dot"></span> 实时 UTC+8</span><span class="timeline-caption">卫星轨道 · 实时态势</span></div>
@@ -338,7 +357,12 @@
     </div>
 
     <!-- 按依赖顺序加载：地图与目标能力先初始化，missionShell 最后绑定界面状态。 -->
-    <script src="/js/mapConfig.js?v=25"></script>
+    <!-- 本机 tk 配置被 Git 忽略；未配置时仍可打开页面，并由“地”按钮录入。 -->
+    <script src="/js/mapService.local.js"></script>
+    <script src="/js/mapConfig.js?v=27"></script>
+    <script src="/js/radiationSources.js?v=12"></script>
+    <script src="/js/radiationFile.js?v=8"></script>
+    <script src="/js/worldLabels.js?v=3"></script>
     <script>
         var _prevModule = window.module;
         var _prevExports = window.exports;
@@ -354,15 +378,15 @@
         }
         console.log("[index] CesiumPlot final:", typeof window.CesiumPlot, window.CesiumPlot ? 'OK' : 'NULL');
     </script>
-    <script src="/js/PlotManager.js?v=2"></script>
+    <script src="/js/PlotManager.js?v=3"></script>
     <script src="/js/sgp4.js?v=1"></script>
-    <script src="/js/targetPlot.js?v=21"></script>
-    <script src="/js/targetManager.js?v=18"></script>
+    <script src="/js/targetPlot.js?v=22"></script>
+    <script src="/js/targetManager.js?v=20"></script>
     <script src="/js/ommImporter.js?v=2"></script>
     <script src="/js/keepTrackRealtime.js?v=1"></script>
     <script src="/js/websocket.js?v=17"></script>
-    <script src="/js/app.js?v=12"></script>
+    <script src="/js/app.js?v=13"></script>
     <script src="/js/aiChat.js?v=1"></script>
-    <script src="/js/missionShell.js?v=6"></script>
+    <script src="/js/missionShell.js?v=7"></script>
 </body>
 </html>

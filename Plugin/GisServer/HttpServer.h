@@ -42,12 +42,17 @@ private:
     void handleCatalog(QTcpSocket *socket);
     void handleKeepTrackFetch(QTcpSocket *socket);
     void handleAiChat(QTcpSocket *socket, const QString &body);
+    void handleRadiationMeta(QTcpSocket *socket);
+    void handleRadiationPoints(QTcpSocket *socket, const QString &queryString);
+    void sendBinaryResponse(QTcpSocket *socket, const QByteArray &body);
     void sendResponse(QTcpSocket *socket, int statusCode, const QJsonObject &json, bool isCors);
     void sendMission(QTcpSocket *socket, int statusCode, const QJsonObject &json);
     void serveStaticFile(QTcpSocket *socket, const QString &path);
     QString getMimeType(const QString &filePath);
 
     QString m_staticRoot;
+    QString m_radiationBinaryPath;
+    QString m_radiationManifestPath;
     QByteArray m_ommCache;
     QHash<int, QJsonObject> *m_satelliteDb = nullptr;
     AiChatService *m_aiChatService = nullptr;

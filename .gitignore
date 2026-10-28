@@ -37,6 +37,10 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# Python generator cache
+__pycache__/
+*.py[cod]
+
 # Runtime data and logs
 Log/
 logs/
@@ -46,6 +50,13 @@ logs/
 
 # Local credentials and environment settings
 /Main/Config/IniConfig.ini
+/Main/js/mapService.local.js
+/data/radiation_sources_desc.bin
+/data/radiation_sources_maritime.bin
+/data/radiation_sources.csv
+/data/radiation_sources_desc.bin.part
+/data/radiation_sources.csv.part
+/data/radiation_sources_manifest.json.part
 .env
 .env.*
 !.env.example

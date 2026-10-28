@@ -10,11 +10,14 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QLibrary>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QPluginLoader>
 #include <QPushButton>
+#include <QPixmap>
 #include <QSettings>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -38,6 +41,28 @@ bool isPluginEnabledFlag(const QString &raw)
         return number != 0;
     const QString lower = value.toLower();
     return lower == QLatin1String("true") || lower == QLatin1String("yes") || lower == QLatin1String("on");
+}
+
+QIcon titleBarIcon(bool close)
+{
+    // 用图形绘制窗口按钮，避免不同系统字体缺失导致“最小化/关闭”显示乱码。
+    QPixmap pixmap(32, 32);
+    pixmap.setDevicePixelRatio(2.0);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(QColor(QStringLiteral("#cbd5e1")), 1.8, Qt::SolidLine, Qt::RoundCap));
+    if (close)
+    {
+        painter.drawLine(QPointF(4.5, 4.5), QPointF(11.5, 11.5));
+        painter.drawLine(QPointF(11.5, 4.5), QPointF(4.5, 11.5));
+    }
+    else
+    {
+        painter.drawLine(QPointF(3.5, 8.0), QPointF(12.5, 8.0));
+    }
+    painter.end();
+    return QIcon(pixmap);
 }
 } // namespace
 
@@ -83,17 +108,23 @@ void MainWindow::setupFramelessUi()
     title->setObjectName(QStringLiteral("systemTitleLabel"));
     titleLayout->addWidget(title, 1);
 
-    auto *minimizeButton = new QPushButton(QStringLiteral("\u2500"), m_titleBar);
+    auto *minimizeButton = new QPushButton(m_titleBar);
     minimizeButton->setObjectName(QStringLiteral("btnTitleMin"));
     minimizeButton->setFixedSize(28, 24);
+    minimizeButton->setIcon(titleBarIcon(false));
+    minimizeButton->setIconSize(QSize(16, 16));
     minimizeButton->setToolTip(QStringLiteral("最小化"));
+    minimizeButton->setAccessibleName(QStringLiteral("最小化窗口"));
     connect(minimizeButton, &QPushButton::clicked, this, &QMainWindow::showMinimized);
     titleLayout->addWidget(minimizeButton);
 
-    auto *closeButton = new QPushButton(QStringLiteral("\u00d7"), m_titleBar);
+    auto *closeButton = new QPushButton(m_titleBar);
     closeButton->setObjectName(QStringLiteral("btnTitleClose"));
     closeButton->setFixedSize(28, 24);
+    closeButton->setIcon(titleBarIcon(true));
+    closeButton->setIconSize(QSize(16, 16));
     closeButton->setToolTip(QStringLiteral("关闭"));
+    closeButton->setAccessibleName(QStringLiteral("关闭窗口"));
     connect(closeButton, &QPushButton::clicked, this, &QMainWindow::close);
     titleLayout->addWidget(closeButton);
     root->addWidget(m_titleBar);

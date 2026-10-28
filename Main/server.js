@@ -1,6 +1,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const radiationData = require("./radiationData");
 
 const PORT = 8080;
 
@@ -29,6 +30,7 @@ var CACHE_CONTROL_MAP = {
 };
 
 var server = http.createServer(function (req, res) {
+    if (radiationData.handle(req, res, new URL(req.url, "http://localhost"))) return;
     var urlPath = req.url.split("?")[0];  // 去掉 query string
     var filePath = path.join(__dirname, urlPath === "/" ? "index.html" : urlPath);
 

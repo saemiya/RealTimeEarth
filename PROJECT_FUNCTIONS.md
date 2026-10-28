@@ -1,6 +1,6 @@
 # 项目结构与功能说明
 
-更新日期：2026-10-26。本文按当前源码和本次入口调整整理；“已下线”表示不再参与构建或运行，不代表磁盘上的历史文件已经删除。
+更新日期：2026-10-27。本文按当前源码和本次入口调整整理；“已下线”表示不再参与构建或运行，不代表磁盘上的历史文件已经删除。
 
 ## 项目结构
 
@@ -29,11 +29,12 @@
 
 | 模块 | 已有能力 | 主要实现 |
 | --- | --- | --- |
-| 态势地球 | Cesium 2D/3D 地球、本地蓝紫色 2K 星云星空盒与完整地球初始视角、在线/离线底图切换、地点或坐标搜索、视角复位、鼠标坐标与相机高度显示；滚轮放大时鼠标处白色四角框扩散，缩小时收紧；2D 自动停止自转，返回 3D 后恢复，右侧工具栏可手动开关旋转。 | `Main/index.html`、`Main/js/mapConfig.js` |
+| 态势地球 | Cesium 2D/3D 地球、本地蓝紫色 2K 星云星空盒与完整地球初始视角、在线/离线底图切换、天地图全球地名与境界叠加及开关、地点或坐标搜索、视角复位、鼠标坐标与相机高度显示；滚轮放大时鼠标处白色四角框扩散，缩小时收紧；2D 自动停止自转，返回 3D 后恢复，右侧工具栏可手动开关旋转。 | `Main/index.html`、`Main/js/mapConfig.js`、`Main/js/worldLabels.js` |
 | 卫星控制界面 | 深色态势地图布局、卫星目录搜索与类型筛选、关注目标列表随条数调整高度并支持滚动浏览（每次最多渲染 30 条）、目标详情与总览卡片、左右面板独立关闭和恢复、右侧工具栏及实时时间轴。 | `Main/index.html`、`Main/css/mission-shell.css`、`Main/js/missionShell.js` |
 | 卫星与目标展示 | 接收目标数据，在地球上显示卫星/其他目标，展示详情、跟随目标，按卫星类型和星座筛选可见性。 | `Main/js/targetPlot.js`、`Main/js/targetManager.js` |
 | 轨道计算 | 导入 OMM 目录，使用 SGP4/Worker 计算卫星位置、运动和轨道显示；提供过境预测相关代码。 | `Main/js/ommImporter.js`、`Main/js/sgp4.js`、`Main/js/sgp4Worker.js`、`Main/js/targetPlot.js` |
 | 实时数据 | 从 KeepTrack 获取卫星数据并分批推送到前端；监听 UDP 60003，解析 `SatelliteStruct` 后通过 WebSocket 广播。 | `Plugin/GisServer/KeepTrackFetcher.cpp`、`Plugin/GisServer/MainWindow.cpp`、`Plugin/GisServer/WsServer.cpp` |
+| 辐射源数据 | 启动时不读取模拟辐射源；顶部“读取数据”可分块读取本机 `RadiationSourceDesc` 二进制文件，按源编号统计 RF/PW/PRI/DOA 和数量，逐组控制点位显示。点击分类可按首次截获时间显示呼吸高亮轨迹，并跳转至该组中心上方 200 km。项目样例包含 32 部模拟载体，每部 12–30 条连续运动观测，仅在手动点击“加载项目样例”后读取。 | `Main/js/radiationSources.js`、`Main/js/radiationFile.js`、`Plugin/GisServer/HttpServer.cpp` |
 | 地图工具与标绘 | 分组标绘面板提供飞向指定位置、距离/面积测量、复制坐标；点、线、面、圆、文字及军标绘制；军标面板支持按项删除和删除最近军标；标绘 JSON 导入/导出。 | `Main/index.html`、`Main/js/app.js`、`Main/js/PlotManager.js` |
 | AI 地球控制 | 前端对话面板调用本地 `/api/ai/chat`；后端读取 INI 中的兼容接口配置，解析地图控制指令。 | `Main/js/aiChat.js`、`Plugin/GisServer/AiChatService.cpp` |
 | 本地接口 | HTTP 静态资源及 `/api/ping`、`/api/data`、`/api/clear`、`/api/satellite`、`/api/satellites`、`/api/catalog`、`/api/keeptrack/fetch`、`/api/ai/chat`；WebSocket 推送实时状态。 | `Plugin/GisServer/HttpServer.cpp`、`Plugin/GisServer/WsServer.cpp` |
@@ -54,3 +55,4 @@
 - CesiumJS 位于 `Main/node_modules/cesium/`，态势页面通过本地 HTTP 服务读取静态资源。
 - Windows 构建还需要 MSVC 或 MinGW，以及项目内的 Npcap SDK 链接库。
 - 本次调整后主程序不再要求 Node.js 来启动 Ground 的两个辅助服务。
+- 全球地名与境界在线图层需要天地图“浏览器端” tk，配置方式见 `Main/Config/README.md`；本机密钥文件不提交到 Git。

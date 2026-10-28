@@ -121,6 +121,8 @@ var App = window.App || {};
     // 参考态势地图的深海蓝底色，只调整影像层，不压暗卫星点位和标绘。
     function styleMissionImagery(layer) {
         if (!layer) return;
+        // 地名和境界是透明注记，不能套用卫星底图的压暗滤镜。
+        if (layer.imageryProvider && layer.imageryProvider._gisReferenceOverlay) return;
         layer.brightness = 0.35;
         layer.contrast = 1.08;
         layer.saturation = 0.48;
@@ -293,7 +295,7 @@ var App = window.App || {};
         input.placeholder = "搜索地名 或 经度,纬度";
         input.style.cssText =
             "width:220px;height:32px;padding:0 10px;border:1px solid #444;border-radius:0;" +
-            "background:#303336;color:#edffff;font-size:13px;font-family:'Microsoft YaHei',sans-serif;" +
+            "background:#303336;color:#edffff;font-size:15px;font-family:'Microsoft YaHei',sans-serif;" +
             "outline:none;box-sizing:border-box;vertical-align:middle;";
         input.addEventListener("focus", function () { input.style.borderColor = "#aef"; });
         input.addEventListener("blur",  function () { input.style.borderColor = "#444"; });
@@ -302,7 +304,7 @@ var App = window.App || {};
         list.style.cssText =
             "display:none;position:absolute;top:34px;left:0;width:220px;max-height:200px;" +
             "overflow-y:auto;background:#303336;border:1px solid #444;list-style:none;" +
-            "margin:0;padding:0;font-size:12px;color:#edffff;z-index:1000;";
+            "margin:0;padding:0;font-size:14px;color:#edffff;z-index:1000;";
 
         container.appendChild(input);
         container.appendChild(list);

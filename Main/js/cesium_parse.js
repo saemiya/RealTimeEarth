@@ -92,7 +92,7 @@
                 },
                 label: {
                     text: (pt.valid ? "" : "[!] ") + "#" + (idx + 1),
-                    font: "12px Microsoft YaHei",
+                    font: "14px Microsoft YaHei",
                     fillColor: pt.valid ? Cesium.Color.WHITE : Cesium.Color.YELLOW,
                     outlineColor: Cesium.Color.BLACK,
                     outlineWidth: 2,

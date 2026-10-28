@@ -18,6 +18,7 @@ var App = window.App || {};
         h.setInputAction(function (click) {
             var p = App.viewer.scene.pick(click.position);
             if (!Cesium.defined(p)) return;
+            if (App.selectRadiationSourceFromPick && App.selectRadiationSourceFromPick(p)) return;
             // 点云拾取
             if (p.primitive && p.id != null && App._satData && App._satData[p.id]) {
                 var id = p.id;
@@ -685,7 +686,7 @@ var App = window.App || {};
         var content = document.getElementById("detailContent");
         if (panel && content) {
             if (title) title.textContent = "🔧 星座诊断";
-            content.innerHTML = '<pre style="color:#fff;font-size:12px;line-height:1.6;padding:10px;">' + lines.join("\n") + '</pre>';
+            content.innerHTML = '<pre style="color:#fff;font-size:14px;line-height:1.6;padding:10px;">' + lines.join("\n") + '</pre>';
             panel.style.display = "flex";
         }
     };
@@ -781,7 +782,7 @@ var App = window.App || {};
         _hoverTooltip.style.cssText =
             "display:none;position:fixed;z-index:9999;pointer-events:none;" +
             "background:rgba(0,0,0,0.88);color:#fff;padding:8px 12px;border-radius:6px;" +
-            "font-family:'Microsoft YaHei',sans-serif;font-size:15px;line-height:1.8;" +
+            "font-family:'Microsoft YaHei',sans-serif;font-size:17px;line-height:1.8;" +
             "border:1px solid rgba(255,255,255,0.25);white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.5);";
         document.body.appendChild(_hoverTooltip);
     }
@@ -818,7 +819,7 @@ var App = window.App || {};
             ? '<img src="/flags/' + country.toLowerCase() + '.png" ' +
               'style="width:24px;height:16px;vertical-align:middle;margin-right:6px;" ' +
               'onerror="this.replaceWith(document.createTextNode(\'' + countryFlag(country) + '\'))">'
-            : '<span style="font-size:16px;">🛰️</span>';
+            : '<span style="font-size:18px;">🛰️</span>';
 
         _hoverTooltip.innerHTML =
             '<div>' + flagHtml +

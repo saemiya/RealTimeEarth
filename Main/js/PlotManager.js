@@ -551,7 +551,7 @@ var App = window.App || {};
                     },
                     label: {
                         text: data.name || "",
-                        font: "14px Microsoft YaHei",
+                        font: "16px Microsoft YaHei",
                         fillColor: Cesium.Color.WHITE,
                         style: Cesium.LabelStyle.FILL_AND_OUTLINE,
                         outlineWidth: 2,
@@ -606,7 +606,7 @@ var App = window.App || {};
                     disableDepthTestDistance: Number.POSITIVE_INFINITY,
                     label: {
                         text: data.name || "",
-                        font: style.font || "16px Microsoft YaHei",
+                        font: style.font || "18px Microsoft YaHei",
                         fillColor: Cesium.Color.fromCssColorString(style.color || "#FFFFFF"),
                         style: Cesium.LabelStyle.FILL_AND_OUTLINE,
                         outlineWidth: 2,

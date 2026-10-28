@@ -14,8 +14,8 @@ var App = window.App || {};
     var lastListFilter = null;
     var listScrollFrame = null;
     var cachedTypeCount = -1;
-    var satelliteRailOpen = true;
-    var infoPanelOpen = true;
+    var satelliteRailOpen = false;
+    var infoPanelOpen = false;
 
     function byId(id) { return document.getElementById(id); }
 
@@ -334,7 +334,9 @@ var App = window.App || {};
 
         tickClock();
         setInterval(tickClock, 1000);
-        App.missionToggleSatelliteRail(true);
+        // 启动时只展示地球；目录和信息卡片由各自的工具栏按钮按需打开。
+        App.missionToggleSatelliteRail(false);
+        App.missionToggleInfoPanel(false);
         renderSatelliteList();
         setText('ovConnection', App.wsConnected ? '已连接' : '连接中');
     }

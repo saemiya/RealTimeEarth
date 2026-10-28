@@ -15,13 +15,18 @@
     <link rel="stylesheet" href="http://127.0.0.1:9090/node_modules/cesium/Build/Cesium/Widgets/widgets.css" />
 
     <style>
+        html { font-size: 18px; }
+        .cesium-viewer { font-size: 18px; }
+        .cesium-baseLayerPicker-sectionTitle { font-size: calc(16pt + 2px); }
+        .cesium-baseLayerPicker-categoryTitle { font-size: calc(11pt + 2px); }
+        .cesium-baseLayerPicker-itemLabel { font-size: calc(8pt + 2px); }
         html, body, #cesiumContainer {
             width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden;
             background: #000;
         }
         #info {
             position: absolute; top: 12px; left: 12px;
-            color: #38bdf8; font-size: 13px; font-family: Microsoft YaHei, sans-serif;
+            color: #38bdf8; font-size: 15px; font-family: Microsoft YaHei, sans-serif;
             background: rgba(11,16,32,0.85); padding: 6px 14px;
             border: 1px solid #1e293b; border-radius: 6px; pointer-events: none;
         }

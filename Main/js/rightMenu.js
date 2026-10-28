@@ -122,7 +122,7 @@ var App = window.App || {};
                         },
                         label: {
                             text: lastPick.lng.toFixed(4) + ", " + lastPick.lat.toFixed(4),
-                            font: "13px Microsoft YaHei",
+                            font: "15px Microsoft YaHei",
                             fillColor: Cesium.Color.WHITE,
                             outlineColor: Cesium.Color.BLACK,
                             outlineWidth: 2,
@@ -238,7 +238,7 @@ var App = window.App || {};
                 position: sp,
                 label: {
                     text: "0 m",
-                    font: "14px bold Microsoft YaHei",
+                    font: "16px bold Microsoft YaHei",
                     fillColor: Cesium.Color.YELLOW,
                     outlineColor: Cesium.Color.BLACK,
                     outlineWidth: 3,
@@ -310,7 +310,7 @@ var App = window.App || {};
                 position: mid,
                 label: {
                     text: "距离: " + txt,
-                    font: "14px bold Microsoft YaHei",
+                    font: "16px bold Microsoft YaHei",
                     fillColor: Cesium.Color.YELLOW,
                     outlineColor: Cesium.Color.BLACK,
                     outlineWidth: 3,
@@ -389,7 +389,7 @@ var App = window.App || {};
                 position: pick.cartesian,
                 label: {
                     text: "0 m²",
-                    font: "14px bold Microsoft YaHei",
+                    font: "16px bold Microsoft YaHei",
                     fillColor: Cesium.Color.YELLOW,
                     outlineColor: Cesium.Color.BLACK,
                     outlineWidth: 3,
@@ -464,7 +464,7 @@ var App = window.App || {};
                 position: center,
                 label: {
                     text: "面积: " + txt,
-                    font: "14px bold Microsoft YaHei",
+                    font: "16px bold Microsoft YaHei",
                     fillColor: Cesium.Color.YELLOW,
                     outlineColor: Cesium.Color.BLACK,
                     outlineWidth: 3,

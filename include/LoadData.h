@@ -172,14 +172,8 @@ struct PulseInfoDataTail
 };
 //-------------------------------------全脉冲-----------------------------------//
 
-//-----------------------------------辐射源----------------------------//
 
-/**辐射源数据格式
- * PanoramaScanData
- * RadiationSourceInfo * n
- * FSYTail
- */
-
+// 辐射源
 // 定位信息（32字节）
 struct LocationInfo
 {
@@ -209,7 +203,7 @@ struct SignalQualityInfo
 // 单个辐射源描述字（348字节）
 struct RadiationSourceDesc
 {
-    quint16 startCode;            // 起始码
+    quint16 startCode;            // 起始码        0x55AA
     quint16 radiationSourceIndex; // 辐射源序号
     quint32 batchNumber;          // 辐射源合批批号
     quint32 firstInterceptTime;   // 首次截获时间 UTC(s)
@@ -223,21 +217,21 @@ struct RadiationSourceDesc
     quint8 sourceFlag;            // 辐射源来源标记 0=测向1 1=测向2
     quint8 targetType;            // 目标类型 0=普通目标 1=重点目标
     // 射频信息
-    quint8 rfType;        // 射频类型
-    quint8 rfCount;       // 射频个数
-    quint16 rfPulseCount; // 脉组内脉冲数
-    quint32 rfNominal;    // 射频标称值 单位:0.1MHz
-    quint32 rfUpper;      // 射频上限值 单位:0.1MHz
-    quint32 rfLower;      // 射频下限值 单位:0.1MHz
-    quint32 rfValues[8];  // 射频值 单位:0.1MHz
+    quint8 rfType;              // 射频类型
+    quint8 rfCount;             // 射频个数
+    quint16 rfPulseCount;       // 脉组内脉冲数
+    quint32 rfNominal;          // 射频标称值 单位:0.1MHz
+    quint32 rfUpper;            // 射频上限值 单位:0.1MHz
+    quint32 rfLower;            // 射频下限值 单位:0.1MHz
+    quint32 rfValues[8];        // 射频值 单位:0.1MHz
     // 重复间隔 PRI
-    quint8 priType;        // 重复间隔类型
-    quint8 priCount;       // 重复间隔个数
-    quint16 priPulseCount; // 脉组内脉冲数
-    quint32 priNominal;    // 重复间隔标称值 单位:ns
-    quint32 priUpper;      // 重复间隔上限值 单位:ns
-    quint32 priLower;      // 重复间隔下限值 单位:ns
-    quint32 priValues[32]; // 重复间隔值 单位:ns
+    quint8 priType;                 // 重复间隔类型
+    quint8 priCount;                // 重复间隔个数
+    quint16 priPulseCount;          // 脉组内脉冲数
+    quint32 priNominal;             // 重复间隔标称值 单位:ns
+    quint32 priUpper;               // 重复间隔上限值 单位:ns
+    quint32 priLower;               // 重复间隔下限值 单位:ns
+    quint32 priValues[32];          // 重复间隔值 单位:ns
     // 脉宽 PW
     quint8 pwType;                   // 脉宽类型
     quint8 pwCount;                  // 脉宽个数
@@ -255,7 +249,7 @@ struct RadiationSourceDesc
     LocationInfo locationInfo;       // 定位信息
     SignalQualityInfo signalQuality; // 信号质量要素
     quint8 reserved5[2];             // 备份
-    quint16 endCode;                 // 终止码
+    quint16 endCode;                 // 终止码 0xAA55
 };
 struct RadiationSourceExtraInfo
 {

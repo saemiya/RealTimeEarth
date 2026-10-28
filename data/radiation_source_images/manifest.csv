@@ -1,0 +1,17 @@
+radiationSourceIndex,deviceNameZh,deviceCategory,imageFile,mimeType
+1,空中预警机,aircraft,rf_source_01_airborne_early_warning.png,image/png
+2,多用途战斗机,aircraft,rf_source_02_fighter_jet.png,image/png
+3,海上巡逻机,aircraft,rf_source_03_maritime_patrol_aircraft.png,image/png
+4,电子战飞机,aircraft,rf_source_04_electronic_warfare_aircraft.png,image/png
+5,舰载监视直升机,aircraft,rf_source_05_naval_helicopter.png,image/png
+6,长航时无人机,uav,rf_source_06_long_endurance_uav.png,image/png
+7,战术无人机,uav,rf_source_07_tactical_uav.png,image/png
+8,驱逐舰,vessel,rf_source_08_destroyer.png,image/png
+9,护卫舰,vessel,rf_source_09_frigate.png,image/png
+10,海上巡逻艇,vessel,rf_source_10_patrol_vessel.png,image/png
+11,无人水面艇,usv,rf_source_11_unmanned_surface_vessel.png,image/png
+12,机动雷达车,ground_radar,rf_source_12_mobile_radar_truck.png,image/png
+13,固定雷达站,ground_radar,rf_source_13_fixed_radar_station.png,image/png
+14,海岸雷达塔,ground_radar,rf_source_14_coastal_radar_tower.png,image/png
+15,履带式雷达车,ground_radar,rf_source_15_tracked_radar_vehicle.png,image/png
+16,通信与遥感卫星,satellite,rf_source_16_communications_satellite.png,image/png

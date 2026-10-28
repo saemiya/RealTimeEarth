@@ -103,7 +103,7 @@ var App = window.App || {};
                         point: { pixelSize: 12, color: Cesium.Color.fromCssColorString("#ff4444"),
                                  outlineColor: Cesium.Color.WHITE, outlineWidth: 2 },
                         label: { text: lng.toFixed(4) + ", " + lat.toFixed(4),
-                                 font: "13px Microsoft YaHei", fillColor: Cesium.Color.WHITE,
+                                 font: "15px Microsoft YaHei", fillColor: Cesium.Color.WHITE,
                                  outlineColor: Cesium.Color.BLACK, outlineWidth: 2,
                                  style: Cesium.LabelStyle.FILL_AND_OUTLINE,
                                  verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
@@ -130,7 +130,7 @@ var App = window.App || {};
                         _measureLabel = viewer.entities.add({
                             position: cartesian,
                             eyeOffset: new Cesium.ConstantProperty(new Cesium.Cartesian3(0, 0, -100)),
-                            label: { text: "0 m", font: "14px bold Microsoft YaHei",
+                            label: { text: "0 m", font: "16px bold Microsoft YaHei",
                                      fillColor: Cesium.Color.YELLOW, outlineColor: Cesium.Color.BLACK,
                                      outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE,
                                      verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
@@ -195,7 +195,7 @@ var App = window.App || {};
                         _areaLabel = viewer.entities.add({
                             position: cartesian,
                             eyeOffset: new Cesium.ConstantProperty(new Cesium.Cartesian3(0, 0, -100)),
-                            label: { text: areaTxt, font: "14px bold Microsoft YaHei",
+                            label: { text: areaTxt, font: "16px bold Microsoft YaHei",
                                      fillColor: Cesium.Color.YELLOW, outlineColor: Cesium.Color.BLACK,
                                      outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE,
                                      verticalOrigin: Cesium.VerticalOrigin.CENTER,
@@ -546,7 +546,7 @@ var App = window.App || {};
                     point: { pixelSize: 12, color: Cesium.Color.fromCssColorString("#ff4444"),
                              outlineColor: Cesium.Color.WHITE, outlineWidth: 2,
                              disableDepthTestDistance: Number.POSITIVE_INFINITY },
-                    label: { text: "点 " + (App._plotIdCounter || 0), font: "14px Microsoft YaHei",
+                    label: { text: "点 " + (App._plotIdCounter || 0), font: "16px Microsoft YaHei",
                              fillColor: Cesium.Color.WHITE, style: Cesium.LabelStyle.FILL_AND_OUTLINE,
                              outlineWidth: 2, verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
                              pixelOffset: new Cesium.Cartesian2(0, -10),
@@ -566,7 +566,7 @@ var App = window.App || {};
                         position: cartesian,
                         eyeOffset: new Cesium.ConstantProperty(new Cesium.Cartesian3(0, 0, -100)),
                         disableDepthTestDistance: Number.POSITIVE_INFINITY,
-                        label: { text: text, font: "16px Microsoft YaHei", fillColor: Cesium.Color.WHITE,
+                        label: { text: text, font: "18px Microsoft YaHei", fillColor: Cesium.Color.WHITE,
                                  style: Cesium.LabelStyle.FILL_AND_OUTLINE, outlineWidth: 2,
                                  verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
                                  pixelOffset: new Cesium.Cartesian2(0, -8),
@@ -574,7 +574,7 @@ var App = window.App || {};
                     });
                     App.plotMgr.add({ type: "label", entity: lm,
                         positions: [{lng: lng, lat: lat, alt: 0}],
-                        name: text, style: { color: "#FFFFFF", font: "16px Microsoft YaHei" } });
+                        name: text, style: { color: "#FFFFFF", font: "18px Microsoft YaHei" } });
                     App.showToast("🏷 标签已添加", "success");
                 }
                 App._stopPlotting();
