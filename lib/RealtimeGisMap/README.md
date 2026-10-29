@@ -2,6 +2,8 @@
 
 `RealtimeGisMapDatabase` 是可供 Qt 主程序和插件链接的静态库，访问 MySQL 8 中的 `realtime_gis_map`。它操作两张表：`radiation_source_device_images`（图片 BLOB）与 `radiation_source_feature_profiles`（RF、PW、PRI、DOA 特征）。所有公开函数及参数单位都写在 [`realtimegismapdatabase.h`](realtimegismapdatabase.h) 中。
 
+工作流扩展位于 `radiationworkflowdatabase.cpp`，运行时用 `ensureWorkflowSchema` 创建七张工作流表。公开函数包括 `saveImportBatch`（原子保存文件批次、观测组和数据库候选）、`saveAiResult`（追加 AI 候选）、`saveReviewDecision`（按版本追加人工复核）、`createPriorityTarget`（从已复核组创建重点目标）、`priorityTargetsForFile`（联查当前文件的目标）、`updatePriorityTarget`（事务更新目标并保存修改历史）、`groupWorkflow`（读取三类结果）、`groupAiInput`（读取聚合特征）和 `priorityTargets`（列出目标）。前述类型与新工作流结构体统一定义在仓库根目录 `include/RealtimeGisMapTypes.h` 和 `include/RadiationWorkflowTypes.h`。
+
 ## 功能
 
 - `open`、`close`、`isOpen`：管理本实例的数据库连接。

@@ -1,19 +1,20 @@
 #include "HttpServer.h"
 #include "AiChatService.h"
+#include "RadiationAiClassifier.h"
 #include "realtimegismapdatabase.h"
-#include <QCoreApplication>
+#include "RadiationBackendConfig.h"
 #include <QFile>
 #include <QFileInfo>
 #include <QMimeDatabase>
 #include <QJsonParseError>
 #include <QUrlQuery>
 #include <QVector>
-#include <QSettings>
 #include <cmath>
 
 HttpServer::HttpServer(QObject *parent)
     : QTcpServer(parent),
-      m_aiChatService(new AiChatService(this))
+      m_aiChatService(new AiChatService(this)),
+      m_radiationAiClassifier(new RadiationAiClassifier(this))
 {
 }
 
@@ -134,6 +135,32 @@ void HttpServer::handleRequest(QTcpSocket *socket, const QByteArray &data)
         body = request.mid(bodyIndex + 4);
     }
 
+    // These local workflow operations require a same-origin scripted request. This also
+    // prevents a cross-site image/GET from opening the native file chooser.
+    const bool workflowPath = path.startsWith(QStringLiteral("/api/radiation/import/")) ||
+        path == QStringLiteral("/api/radiation/ai") ||
+        path == QStringLiteral("/api/radiation/review") ||
+        path == QStringLiteral("/api/radiation/workflow") ||
+        path == QStringLiteral("/api/radiation/targets") ||
+        path == QStringLiteral("/api/radiation/targets/update");
+    const bool linkPath = path == QStringLiteral("/api/radiation/targets/link");
+    if (workflowPath || linkPath) {
+        bool marked = false;
+        bool validOrigin = true;
+        for (const QString &line : lines) {
+            if (line.compare(QStringLiteral("X-GIS-Request: 1"), Qt::CaseInsensitive) == 0) marked = true;
+            if (line.startsWith(QStringLiteral("Origin:"), Qt::CaseInsensitive)) {
+                const QString origin = line.mid(7).trimmed();
+                validOrigin = origin == QStringLiteral("http://127.0.0.1:%1").arg(serverPort()) ||
+                              origin == QStringLiteral("http://localhost:%1").arg(serverPort());
+            }
+        }
+        if (!marked || !validOrigin) {
+            sendResponse(socket, 403, {{"error", "same-origin workflow request required"}}, false);
+            return;
+        }
+    }
+
     if (method == "OPTIONS")
     {
         sendResponse(socket, 200, QJsonObject{}, true);
@@ -180,13 +207,41 @@ void HttpServer::handleRequest(QTcpSocket *socket, const QByteArray &data)
     {
         handleRadiationPoints(socket, queryString);
     }
-    else if (path == "/api/radiation/classify" && method == "POST")
-    {
-        handleRadiationClassify(socket, body);
-    }
     else if (path == "/api/radiation/image" && method == "GET")
     {
         handleRadiationImage(socket, queryString);
+    }
+    else if (path == "/api/radiation/import/select" && method == "GET")
+    {
+        handleRadiationImport(socket, false);
+    }
+    else if (path == "/api/radiation/import/project" && method == "GET")
+    {
+        handleRadiationImport(socket, true);
+    }
+    else if (path == "/api/radiation/ai" && method == "POST")
+    {
+        handleRadiationAi(socket, body);
+    }
+    else if (path == "/api/radiation/workflow" && method == "GET")
+    {
+        handleRadiationWorkflow(socket, queryString);
+    }
+    else if (path == "/api/radiation/review" && method == "POST")
+    {
+        handleRadiationReview(socket, body);
+    }
+    else if (path == "/api/radiation/targets" && (method == "GET" || method == "POST"))
+    {
+        handlePriorityTargets(socket, method, body, queryString);
+    }
+    else if (path == "/api/radiation/targets/update" && method == "POST")
+    {
+        handlePriorityTargetUpdate(socket, body);
+    }
+    else if (path == "/api/radiation/targets/link" && method == "POST")
+    {
+        handlePriorityTargetLink(socket, body);
     }
     else
     {
@@ -195,26 +250,7 @@ void HttpServer::handleRequest(QTcpSocket *socket, const QByteArray &data)
 }
 
 namespace {
-// 从未提交的本地 INI 或进程环境读取连接参数，避免在前端或源码中暴露密码。
-GisDatabaseConfig radiationDatabaseConfig() {
-    QSettings settings(QDir(QCoreApplication::applicationDirPath())
-                           .filePath(QStringLiteral("Config/IniConfig.ini")), QSettings::IniFormat);
-    settings.setIniCodec("UTF-8");
-    GisDatabaseConfig config;
-    config.host = settings.value(QStringLiteral("DatabaseConfig/Host"), config.host).toString().trimmed();
-    config.port = quint16(settings.value(QStringLiteral("DatabaseConfig/Port"), config.port).toUInt());
-    config.databaseName = settings.value(QStringLiteral("DatabaseConfig/Database"),
-                                         config.databaseName).toString().trimmed();
-    config.userName = qEnvironmentVariable("GIS_DB_USER");
-    if (config.userName.isEmpty())
-        config.userName = settings.value(QStringLiteral("DatabaseConfig/User"),
-                                         QStringLiteral("root")).toString().trimmed();
-    config.password = qEnvironmentVariable("GIS_DB_PASSWORD");
-    if (config.password.isEmpty())
-        config.password = settings.value(QStringLiteral("DatabaseConfig/Password")).toString();
-    return config;
-}
-
+// The legacy project sample's 21-byte point stream uses explicit endian helpers.
 quint16 readBe16(const char *p) {
     return (quint16(quint8(p[0])) << 8) | quint8(p[1]);
 }
@@ -239,104 +275,6 @@ bool validRadiationManifest(const QJsonObject &meta, qint64 binarySize) {
     }
     return cursor == meta.value("totalRecords").toInt() && binarySize == qint64(cursor) * 348;
 }
-}
-
-void HttpServer::handleRadiationClassify(QTcpSocket *socket, const QString &body)
-{
-    if (body.toUtf8().size() > 256 * 1024) {
-        sendResponse(socket, 413, {{"error", "classification request is too large"}}, false);
-        return;
-    }
-    const QJsonDocument document = QJsonDocument::fromJson(body.toUtf8());
-    const QJsonArray groups = document.object().value(QStringLiteral("groups")).toArray();
-    if (!document.isObject() || groups.isEmpty() || groups.size() > 64) {
-        sendResponse(socket, 400, {{"error", "groups must contain 1 to 64 items"}}, false);
-        return;
-    }
-
-    RealtimeGisMapDatabase database;
-    QString error;
-    if (!database.open(radiationDatabaseConfig(), &error)) {
-        sendResponse(socket, 503, {{"error", QStringLiteral("辐射源数据库连接失败：%1").arg(error)}}, false);
-        return;
-    }
-
-    QJsonArray results;
-    for (const QJsonValue &groupValue : groups) {
-        const QJsonObject group = groupValue.toObject();
-        const int sourceId = group.value(QStringLiteral("id")).toInt();
-        const QJsonArray observations = group.value(QStringLiteral("observations")).toArray();
-        if (sourceId < 1 || sourceId > 65535 || observations.isEmpty() || observations.size() > 8) {
-            sendResponse(socket, 400, {{"error", "invalid source id or observations"}}, false);
-            return;
-        }
-
-        // 以多条代表观测的命中次数选择特征；组号不参与匹配，避免演示数据误认。
-        struct Candidate {
-            GisRadiationMatch match;
-            int hits = 0;
-            double scoreSum = 0;
-        };
-        QHash<int, Candidate> candidates;
-        int tested = 0;
-        for (const QJsonValue &value : observations) {
-            const QJsonObject item = value.toObject();
-            const double rf = item.value(QStringLiteral("rfMHz")).toDouble(-1);
-            const double pw = item.value(QStringLiteral("pwNs")).toDouble(-1);
-            const double pri = item.value(QStringLiteral("priNs")).toDouble(-1);
-            const double az = item.value(QStringLiteral("doaAz")).toDouble(-1000);
-            const double el = item.value(QStringLiteral("doaEl")).toDouble(-1000);
-            if (!std::isfinite(rf) || !std::isfinite(pw) || !std::isfinite(pri) ||
-                !std::isfinite(az) || !std::isfinite(el) || rf < 0 || pw < 0 || pri < 0 ||
-                std::floor(pw) != pw || std::floor(pri) != pri ||
-                pw > 4294967295.0 || pri > 4294967295.0 || el < -90 || el > 90) {
-                sendResponse(socket, 400, {{"error", "invalid radiation observation"}}, false);
-                return;
-            }
-            GisRadiationObservation observation;
-            observation.rfMhz = rf;
-            observation.pwNs = quint64(pw);
-            observation.priNs = quint64(pri);
-            observation.doaAzimuthDeg = std::fmod(std::fmod(az, 360.0) + 360.0, 360.0);
-            observation.hasElevation = true;
-            observation.doaElevationDeg = el;
-            const QVector<GisRadiationMatch> matches = database.matchRadiation(observation, 1, false, &error);
-            if (!error.isEmpty()) {
-                sendResponse(socket, 503, {{"error", QStringLiteral("数据库匹配失败：%1").arg(error)}}, false);
-                return;
-            }
-            ++tested;
-            if (!matches.isEmpty()) {
-                Candidate &candidate = candidates[matches.first().feature.profileId];
-                candidate.match = matches.first();
-                ++candidate.hits;
-                candidate.scoreSum += matches.first().rankingScore;
-            }
-        }
-
-        QJsonObject result{{"id", sourceId}, {"matched", false},
-                           {"testedObservations", tested}};
-        Candidate best;
-        for (auto candidate = candidates.cbegin(); candidate != candidates.cend(); ++candidate) {
-            if (candidate.value().hits > best.hits ||
-                (candidate.value().hits == best.hits &&
-                 candidate.value().scoreSum > best.scoreSum))
-                best = candidate.value();
-        }
-        if (best.hits > 0) {
-            result["matched"] = true;
-            result["profileId"] = best.match.feature.profileId;
-            result["imageId"] = best.match.feature.imageId;
-            result["deviceNameZh"] = best.match.deviceNameZh;
-            result["deviceCategory"] = best.match.deviceCategory;
-            result["featureOrigin"] = best.match.feature.featureOrigin;
-            result["verified"] = best.match.feature.verified;
-            result["rankingScore"] = best.scoreSum / best.hits;
-            result["matchedObservations"] = best.hits;
-        }
-        results.append(result);
-    }
-    sendResponse(socket, 200, {{"status", "ok"}, {"groups", results}}, false);
 }
 
 void HttpServer::handleRadiationImage(QTcpSocket *socket, const QString &queryString)

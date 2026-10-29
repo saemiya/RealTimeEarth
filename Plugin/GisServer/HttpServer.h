@@ -12,6 +12,7 @@
 #include <QHash>
 
 class AiChatService;
+class RadiationAiClassifier;
 
 class HttpServer : public QTcpServer
 {
@@ -44,10 +45,23 @@ private:
     void handleAiChat(QTcpSocket *socket, const QString &body);
     void handleRadiationMeta(QTcpSocket *socket);
     void handleRadiationPoints(QTcpSocket *socket, const QString &queryString);
-    /** 将每组代表观测值与数据库特征比较，返回类型和图片编号。 */
-    void handleRadiationClassify(QTcpSocket *socket, const QString &body);
     /** 按图片编号从数据库取出原始图片供右侧详情面板显示。 */
     void handleRadiationImage(QTcpSocket *socket, const QString &queryString);
+    /** Open the native file chooser or import the bundled sample, then parse and save in a worker. */
+    void handleRadiationImport(QTcpSocket *socket, bool bundledSample);
+    /** Start AI classification for one saved group; save suggestions asynchronously. */
+    void handleRadiationAi(QTcpSocket *socket, const QString &body);
+    /** Read one group's DB/AI/human workflow state. */
+    void handleRadiationWorkflow(QTcpSocket *socket, const QString &queryString);
+    /** Append a human decision to the database. */
+    void handleRadiationReview(QTcpSocket *socket, const QString &body);
+    /** List all or current-file targets, or create a reviewed priority target. */
+    void handlePriorityTargets(QTcpSocket *socket, const QString &method, const QString &body,
+                               const QString &queryString);
+    /** Validate and save an edit to a target linked to the opened file. */
+    void handlePriorityTargetUpdate(QTcpSocket *socket, const QString &body);
+    /** Link a reviewed observation to an existing same-type target after user choice. */
+    void handlePriorityTargetLink(QTcpSocket *socket, const QString &body);
     /** 发送数据库图片的二进制响应。 */
     void sendRadiationImage(QTcpSocket *socket, const QByteArray &body, const QByteArray &mimeType);
     void sendBinaryResponse(QTcpSocket *socket, const QByteArray &body);
@@ -62,6 +76,7 @@ private:
     QByteArray m_ommCache;
     QHash<int, QJsonObject> *m_satelliteDb = nullptr;
     AiChatService *m_aiChatService = nullptr;
+    RadiationAiClassifier *m_radiationAiClassifier = nullptr;
 };
 
 #endif // HTTPSERVER_H

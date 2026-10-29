@@ -1,5 +1,11 @@
 # 辐射源图片与特征库
 
+## 观测、复核与重点目标工作流
+
+`radiation_workflow.sql` 描述七张新增表：`import_batches`、`observed_source_groups`、`classification_results`、`review_decisions`、`priority_targets`、`priority_target_observations`、`priority_target_edits`。Qt 在首次导入时自动建表。一次文件中的组号不等于跨文件的同一目标；`observation_id` 才是持久观测组主键。数据库候选、AI 候选和人工复核分别保存，人工结论是页面最终类型。重点目标须从已复核观测组创建，目标和观测组通过关联表连接。目标名称、关注级别和备注的修改历史记录在 `priority_target_edits`。
+
+同一文件 SHA-256 再次加载时会恢复已入库的观测组和人工结论，不重复创建批次。AI 结果只提供排序候选，需人工复核。操作人目前由界面填写，尚无身份认证。
+
 Qt/C++ 调用方可使用 [`lib/RealtimeGisMap`](../lib/RealtimeGisMap/README.md) 中的数据库模块；本页介绍批量导入与命令行查询。
 
 目标数据库：本机 MySQL 8 的 `realtime_gis_map`。运行 `tools/radiation_source_catalog.py import` 后，脚本会创建两张 InnoDB 表：

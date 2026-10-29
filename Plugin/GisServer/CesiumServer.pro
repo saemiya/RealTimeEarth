@@ -1,4 +1,4 @@
-QT       += core network widgets webenginewidgets websockets sql
+QT       += core network widgets webenginewidgets websockets sql concurrent
 
 CONFIG   += c++17
 CONFIG   += plugin          # 浣滀负鎻掍欢缂栬瘧
@@ -10,6 +10,10 @@ SOURCES += \
     AiChatService.cpp \
     GisServerPlugin.cpp \
     HttpServer.cpp \
+    RadiationFileImporter.cpp \
+    RadiationAiClassifier.cpp \
+    RadiationBackendConfig.cpp \
+    RadiationWorkflowHttp.cpp \
     KeepTrackFetcher.cpp \
     ReplayController.cpp \
     ReplayDialog.cpp \
@@ -27,6 +31,9 @@ HEADERS += \
     AiChatService.h \
     GisServerPlugin.h \
     HttpServer.h \
+    RadiationFileImporter.h \
+    RadiationAiClassifier.h \
+    RadiationBackendConfig.h \
     KeepTrackFetcher.h \
     ReplayController.h \
     ReplayDialog.h \

@@ -9,10 +9,12 @@ var App = window.App || {};
         "#00e9c6", "#477dff", "#f36fff", "#ffb617",
         "#2dff94", "#38f8e1", "#b788ff", "#ff7868"
     ];
-    var viewer, layer, collection, meta, active = false, requestId = 0, timer = null;
-    var localMode = false, sourcePrimitives = new Map(), sourceVisibility = new Map();
+    var viewer, layer, collection, markers, meta, active = false;
+    var sourcePrimitives = new Map(), sourceVisibility = new Map();
+    var sourceTracks = new Map(), sourceMarkers = new Map(), symbolImages = new Map();
     var selectedSourceId = null, selectedLine = null, lastPulseAt = 0;
-    var pointSize = 5;
+    var playbackToa = null, displayedToa = null, playbackMotionFrame = null;
+    var pointSize = 5, markerScale = 0.82;
     var pulseBaseColor = Cesium.Color.fromCssColorString("#46ff78");
     var pulseColor = pulseBaseColor;
     var pulseOutlineColor = pulseBaseColor.withAlpha(0.7);
@@ -36,6 +38,19 @@ var App = window.App || {};
     }
 
     App.radiationSourceColor = colorCss;
+
+    function effectiveCategory(group) {
+        return group.reviewCategory || group.matchedType ||
+            (group.classification && group.classification.deviceCategory) || "unknown";
+    }
+
+    function symbolImage(sourceId, category) {
+        var key = sourceId + ":" + category;
+        if (!symbolImages.has(key)) {
+            symbolImages.set(key, App.createRadiationMilitarySymbol(sourceId, category, colorCss(sourceId)));
+        }
+        return symbolImages.get(key);
+    }
 
     function selectedSourceCount() {
         var count = 0;
@@ -64,7 +79,9 @@ var App = window.App || {};
         var visiblePoints = 0;
         if (active) {
             sourcePrimitives.forEach(function (points, id) {
-                if (sourceVisibility.get(id)) visiblePoints += points.length;
+                if (sourceVisibility.get(id)) {
+                    for (var point of points) if (point.show) ++visiblePoints;
+                }
             });
         }
         setStatus(active ?
@@ -91,6 +108,65 @@ var App = window.App || {};
     function updateSelectedLineVisibility() {
         if (selectedLine) selectedLine.show = active && sourceVisibility.get(selectedSourceId) === true;
     }
+
+    // 航迹点始终保留作空间参考；时间轴只移动每组的军标。
+    function refreshLayerVisibility() {
+        sourcePrimitives.forEach(function (points, id) {
+            var groupVisible = sourceVisibility.get(id) === true;
+            for (var point of points) point.show = groupVisible;
+        });
+        updateMarkerPositions();
+        updateSelectedLineVisibility();
+        updateVisiblePointStatus();
+        if (viewer) viewer.scene.requestRender();
+    }
+
+    function trackPositionAtTime(track, toa) {
+        if (!track.length || (toa !== null && toa < track[0].toa)) return null;
+        if (toa === null || toa >= track[track.length - 1].toa) return track[track.length - 1].position;
+        // 二分定位当前 TOA 所在的航段，再按时间比例沿测地线插值，保持航段内匀速。
+        var left = 0, right = track.length;
+        while (left < right) {
+            var middle = (left + right) >> 1;
+            if (track[middle].toa <= toa) left = middle + 1;
+            else right = middle;
+        }
+        var previous = track[left - 1], next = track[left];
+        if (!next || next.toa <= previous.toa) return previous.position;
+        var fraction = (toa - previous.toa) / (next.toa - previous.toa);
+        if (previous.lon === next.lon && previous.lat === next.lat) {
+            return Cesium.Cartesian3.fromDegrees(previous.lon, previous.lat,
+                previous.altitude + (next.altitude - previous.altitude) * fraction);
+        }
+        var geodesic = new Cesium.EllipsoidGeodesic(
+            Cesium.Cartographic.fromDegrees(previous.lon, previous.lat),
+            Cesium.Cartographic.fromDegrees(next.lon, next.lat));
+        var location = geodesic.interpolateUsingFraction(fraction);
+        return Cesium.Cartesian3.fromRadians(location.longitude, location.latitude,
+            previous.altitude + (next.altitude - previous.altitude) * fraction);
+    }
+
+    function updateMarkerPositions() {
+        sourceTracks.forEach(function (track, id) {
+            var marker = sourceMarkers.get(id);
+            if (!marker) return;
+            var position = trackPositionAtTime(track, displayedToa);
+            marker.show = sourceVisibility.get(id) === true && position !== null;
+            if (position) marker.position = position;
+        });
+        if (viewer) viewer.scene.requestRender();
+    }
+
+    function animatePlayback(frameTime) {
+        playbackMotionFrame = null;
+        var fraction = Math.min(1, Math.max(0, (frameTime - playbackMotionStart) / 180));
+        // 线性推进 TOA，定位函数再沿每段测地线插值；经过转弯时仍沿原航迹移动。
+        displayedToa = playbackMotionFrom + (playbackToa - playbackMotionFrom) * fraction;
+        updateMarkerPositions();
+        if (fraction < 1) playbackMotionFrame = requestAnimationFrame(animatePlayback);
+    }
+
+    var playbackMotionFrom = 0, playbackMotionStart = 0;
 
     function restorePointAppearance(sourceId) {
         var points = sourcePrimitives.get(sourceId) || [];
@@ -134,6 +210,8 @@ var App = window.App || {};
 
     function clearSelection() {
         if (selectedSourceId !== null) restorePointAppearance(selectedSourceId);
+        var marker = sourceMarkers.get(selectedSourceId);
+        if (marker) marker.scale = markerScale;
         selectedSourceId = null;
         removeSelectedLine();
         if (App.onRadiationSelectionChanged) App.onRadiationSelectionChanged(null);
@@ -188,10 +266,8 @@ var App = window.App || {};
     App.selectRadiationSource = function (sourceId, focusCamera) {
         sourceId = Number(sourceId);
         if (!sourceVisibility.has(sourceId)) return;
-        ++requestId; // Ignore a pending viewport response for the previously selected group.
         if (selectedSourceId === sourceId) {
             clearSelection();
-            if (!localMode) scheduleRefresh();
         } else {
             clearSelection();
             selectedSourceId = sourceId;
@@ -199,19 +275,15 @@ var App = window.App || {};
             if (!active) {
                 sourceVisibility.forEach(function (_, id) {
                     sourceVisibility.set(id, false);
-                    var otherPoints = sourcePrimitives.get(id) || [];
-                    for (var otherPoint of otherPoints) otherPoint.show = false;
                 });
             }
             active = true;
             layer.show = true;
             sourceVisibility.set(sourceId, true);
-            var points = sourcePrimitives.get(sourceId) || [];
-            for (var point of points) point.show = true;
+            refreshLayerVisibility();
             rebuildSelectedLine();
             if (App.onRadiationSelectionChanged) App.onRadiationSelectionChanged(sourceId);
             var focused = focusCamera === false || focusOnRadiationSource(sourceId);
-            if (!localMode) scheduleRefresh();
         }
         syncVisibilityControls();
         updateVisiblePointStatus();
@@ -227,7 +299,9 @@ var App = window.App || {};
             App._mapToolMode || App._plotMode) return false;
         var sourceId = Number(picked.id.radiationSource);
         var points = sourcePrimitives.get(sourceId);
-        if (!points || !sourceVisibility.get(sourceId) || points.indexOf(picked.primitive) === -1) return false;
+        var marker = sourceMarkers.get(sourceId);
+        if (!sourceVisibility.get(sourceId) ||
+            (!marker || picked.primitive !== marker) && (!points || points.indexOf(picked.primitive) === -1)) return false;
         if (App.toggleRadiationReadPanel) App.toggleRadiationReadPanel(true);
         // 地图上再次点击同组点仍保持选中；列表按钮保留原有的再次点击取消行为。
         if (selectedSourceId !== sourceId) App.selectRadiationSource(sourceId, false);
@@ -251,71 +325,9 @@ var App = window.App || {};
             point.color = pulseColor;
             point.pixelSize = 6 + 2 * wave;
         }
+        var marker = sourceMarkers.get(selectedSourceId);
+        if (marker) marker.scale = markerScale + 0.14 * wave;
         viewer.scene.requestRender();
-    }
-
-    function visibleBounds() {
-        // 远景始终取全球样本；近景重新取视野内点，放大后保留更多局部细节。
-        if (viewer.camera.positionCartographic.height > 8000000) return "";
-        var rectangle = viewer.camera.computeViewRectangle(viewer.scene.globe.ellipsoid);
-        if (!rectangle) return "";
-        var west = Cesium.Math.toDegrees(rectangle.west);
-        var east = Cesium.Math.toDegrees(rectangle.east);
-        var south = Cesium.Math.toDegrees(rectangle.south);
-        var north = Cesium.Math.toDegrees(rectangle.north);
-        if (west >= east || west < -180 || east > 180 || south >= north) return "";
-        return "west=" + west.toFixed(3) + "&south=" + south.toFixed(3) +
-            "&east=" + east.toFixed(3) + "&north=" + north.toFixed(3) + "&";
-    }
-
-    async function refreshPoints() {
-        if (!active || localMode || !meta || !viewer || viewer.isDestroyed()) return;
-        var currentRequest = ++requestId;
-        var query = (selectedSourceId === null ? visibleBounds() : "") + "maxPoints=48000";
-        setStatus("正在读取当前视野…");
-        try {
-            var response = await fetch("/api/radiation/points?" + query, { cache: "no-store" });
-            if (!response.ok) throw new Error("HTTP " + response.status);
-            var buffer = await response.arrayBuffer();
-            if (currentRequest !== requestId || !active) return;
-            // Older deployed Qt plugins may omit altitude (17 bytes) or both altitude and TOA (13 bytes).
-            var stride = meta.pointRecordSize === 21 ? 21 : meta.pointRecordSize === 17 ? 17 : 13;
-            if (buffer.byteLength % stride !== 0) throw new Error("点位数据格式错误");
-            var data = new DataView(buffer);
-            removeSelectedLine();
-            collection.removeAll();
-            sourcePrimitives.clear();
-            for (var offset = 0; offset < buffer.byteLength; offset += stride) {
-                var id = data.getUint8(offset);
-                if (id < 1) continue;
-                var observation = data.getUint32(offset + 9, true);
-                var point = collection.add({
-                    position: Cesium.Cartesian3.fromDegrees(
-                        data.getInt32(offset + 1, true) / 1e6,
-                        data.getInt32(offset + 5, true) / 1e6,
-                        stride === 21 ? data.getUint32(offset + 17, true) : 10000),
-                    color: color(id), pixelSize: pointSize,
-                    outlineColor: outlineColor(id), outlineWidth: 1,
-                    show: sourceVisibility.get(id) !== false,
-                    id: { radiationSource: id, observation: observation,
-                        toa: stride >= 17 ? data.getUint32(offset + 13, true) : observation }
-                });
-                if (!sourcePrimitives.has(id)) sourcePrimitives.set(id, []);
-                sourcePrimitives.get(id).push(point);
-            }
-            rebuildSelectedLine();
-            viewer.scene.requestRender();
-            syncVisibilityControls();
-            updateVisiblePointStatus();
-        } catch (error) {
-            if (currentRequest === requestId) setStatus("读取失败：" + error.message);
-        }
-    }
-
-    function scheduleRefresh() {
-        if (!active || localMode) return;
-        clearTimeout(timer);
-        timer = setTimeout(refreshPoints, 350);
     }
 
     App.toggleRadiationLayer = function () {
@@ -331,54 +343,97 @@ var App = window.App || {};
             if (selected === 0) {
                 sourceVisibility.forEach(function (_, id) {
                     sourceVisibility.set(id, true);
-                    var points = sourcePrimitives.get(id) || [];
-                    for (var point of points) point.show = true;
                 });
             }
         } else {
             active = false;
         }
-        ++requestId;
         // PointPrimitiveCollection 没有集合级 show；外层 PrimitiveCollection 才能整体隐藏。
         if (layer) layer.show = active;
+        refreshLayerVisibility();
         updateSelectedLineVisibility();
         syncVisibilityControls();
         updateVisiblePointStatus();
-        if (active && !localMode) scheduleRefresh();
         if (viewer) viewer.scene.requestRender();
     };
 
-    // 本地文件已在浏览器内分块解析；仅把各组的有限样本交给 Cesium 绘制。
+    // Qt 后端完成文件解析与数据库操作；此处仅将返回的抽样点交给 Cesium 绘制。
     App.renderLocalRadiationData = function (groups, totalRecords, fileName) {
-        if (!collection) throw new Error("地球图层尚未初始化");
-        ++requestId;
-        clearTimeout(timer);
-        localMode = true;
+        if (!collection || !markers || typeof App.createRadiationMilitarySymbol !== "function")
+            throw new Error("地球军标图层尚未初始化");
         active = true;
         layer.show = true;
         sourcePrimitives.clear();
         sourceVisibility.clear();
+        sourceTracks.clear();
+        sourceMarkers.clear();
         clearSelection();
         collection.removeAll();
+        markers.removeAll();
+        playbackToa = null;
+        displayedToa = null;
+        if (playbackMotionFrame !== null) cancelAnimationFrame(playbackMotionFrame);
+        playbackMotionFrame = null;
         meta = { sources: groups, totalRecords: totalRecords };
         for (var group of groups) {
             sourceVisibility.set(group.id, true);
             var points = [];
+            var track = [];
             for (var sample of group.samples) {
-                points.push(collection.add({
+                var point = collection.add({
                     position: Cesium.Cartesian3.fromDegrees(sample.lon, sample.lat, sample.altitude || 0),
                     color: color(group.id), pixelSize: pointSize,
                     outlineColor: outlineColor(group.id), outlineWidth: 1,
                     id: { radiationSource: group.id, observation: sample.observation,
                         toa: sample.toa }
-                }));
+                });
+                points.push(point);
+                track.push({ lon: Number(sample.lon), lat: Number(sample.lat),
+                    altitude: Number(sample.altitude) || 0, toa: Number(sample.toa),
+                    observation: Number(sample.observation), position: point.position });
             }
             sourcePrimitives.set(group.id, points);
+            track.sort(function (a, b) { return a.toa - b.toa || a.observation - b.observation; });
+            sourceTracks.set(group.id, track);
+            if (track.length) {
+                sourceMarkers.set(group.id, markers.add({
+                    position: track[track.length - 1].position,
+                    image: symbolImage(group.id, effectiveCategory(group)),
+                    scale: markerScale,
+                    verticalOrigin: Cesium.VerticalOrigin.CENTER,
+                    id: { radiationSource: group.id, militarySymbol: true }
+                }));
+            }
         }
+        updateMarkerPositions();
         syncVisibilityControls();
-        setStatus("本地文件 " + fileName + "：已显示 " + collection.length.toLocaleString("zh-CN") +
-            " 点 / " + totalRecords.toLocaleString("zh-CN") + " 条记录");
+        setStatus("本地文件 " + fileName + "：" + sourceMarkers.size + " 个分类军标 · " +
+            collection.length.toLocaleString("zh-CN") + " 个航迹点 / " +
+            totalRecords.toLocaleString("zh-CN") + " 条记录");
         viewer.scene.requestRender();
+    };
+
+    App.setRadiationPlaybackTime = function (toa) {
+        playbackToa = toa == null || !Number.isFinite(Number(toa)) ? null : Number(toa);
+        if (!meta) return;
+        if (playbackMotionFrame !== null) cancelAnimationFrame(playbackMotionFrame);
+        playbackMotionFrame = null;
+        if (displayedToa === null || playbackToa === null || typeof requestAnimationFrame !== "function") {
+            displayedToa = playbackToa;
+            updateMarkerPositions();
+            return;
+        }
+        playbackMotionFrom = displayedToa;
+        playbackMotionStart = performance.now();
+        if (playbackMotionFrom === playbackToa) return;
+        playbackMotionFrame = requestAnimationFrame(animatePlayback);
+    };
+
+    App.setRadiationSourceCategory = function (sourceId, category) {
+        var marker = sourceMarkers.get(Number(sourceId));
+        if (!marker) return;
+        marker.image = symbolImage(Number(sourceId), category || "unknown");
+        if (viewer) viewer.scene.requestRender();
     };
 
     App.setRadiationSourceVisible = function (sourceId, show) {
@@ -388,59 +443,21 @@ var App = window.App || {};
             // A single switch used after "hide all" reopens only that group.
             sourceVisibility.forEach(function (_, id) {
                 sourceVisibility.set(id, false);
-                var otherPoints = sourcePrimitives.get(id) || [];
-                for (var otherPoint of otherPoints) otherPoint.show = false;
             });
             active = true;
             layer.show = true;
         }
         sourceVisibility.set(sourceId, Boolean(show));
-        var points = sourcePrimitives.get(sourceId) || [];
-        for (var point of points) point.show = show;
+        refreshLayerVisibility();
         updateSelectedLineVisibility();
         syncVisibilityControls();
         updateVisiblePointStatus();
         if (viewer) viewer.scene.requestRender();
     };
 
-    App.restoreServerRadiationData = async function () {
-        // 项目中的模拟样例只能在用户明确点击后读取，启动和相机移动均不会触发请求。
-        var requestedAt = ++requestId;
-        var readStatus = document.getElementById("radiationReadStatus");
-        if (readStatus) readStatus.textContent = "正在读取项目样例…";
-        try {
-            var response = await fetch("/api/radiation/meta", { cache: "no-store" });
-            if (!response.ok) throw new Error("HTTP " + response.status);
-            var serverMeta = await response.json();
-            if (serverMeta.sourceCount !== 32 || serverMeta.recordSize !== 348 ||
-                !Array.isArray(serverMeta.sources) || serverMeta.sources.length !== 32) {
-                throw new Error("项目样例清单格式错误");
-            }
-            if (requestedAt !== requestId) return;
-            if (App.classifyRadiationGroups) {
-                if (readStatus) readStatus.textContent = "项目样例已读取，正在与数据库比对…";
-                var classification = await App.classifyRadiationGroups(serverMeta.sources);
-                if (requestedAt !== requestId) return;
-                serverMeta.classifiedCount = classification.matched;
-                serverMeta.classificationError = classification.error;
-            }
-            localMode = false;
-            sourcePrimitives.clear();
-            sourceVisibility.clear();
-            clearSelection();
-            serverMeta.sources.forEach(function (source) { sourceVisibility.set(source.id, true); });
-            collection.removeAll();
-            active = true;
-            layer.show = true;
-            meta = serverMeta;
-            if (App.onServerRadiationRestored) App.onServerRadiationRestored(serverMeta);
-            syncVisibilityControls();
-            refreshPoints();
-        } catch (error) {
-            if (requestedAt !== requestId) return;
-            setStatus("项目样例读取失败：" + error.message);
-            if (readStatus) readStatus.textContent = "项目样例读取失败：" + error.message;
-        }
+    // 项目样例也交给 Qt 后端解析、比对并保存，地图只绘制返回的抽样点。
+    App.restoreServerRadiationData = function () {
+        return App.importProjectRadiationFile();
     };
 
     async function init() {
@@ -448,7 +465,7 @@ var App = window.App || {};
         if (!viewer || viewer.isDestroyed()) return;
         layer = viewer.scene.primitives.add(new Cesium.PrimitiveCollection({ show: false }));
         collection = layer.add(new Cesium.PointPrimitiveCollection());
-        viewer.camera.moveEnd.addEventListener(scheduleRefresh);
+        markers = layer.add(new Cesium.BillboardCollection());
         viewer.clock.onTick.addEventListener(animateSelection);
         setStatus("尚未读取辐射源，请从顶部“读取数据”选择文件");
     }

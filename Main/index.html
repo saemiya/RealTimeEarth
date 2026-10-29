@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css" />
     <!-- 先加载原有控件样式，再加载卫星态势主题覆盖层。 -->
     <link rel="stylesheet" href="/css/main.css?v=25" />
-    <link rel="stylesheet" href="/css/mission-shell.css?v=25" />
+    <link rel="stylesheet" href="/css/mission-shell.css?v=31" />
 </head>
 <body>
     <div id="cesiumContainer"></div>
@@ -41,22 +41,42 @@
             <button type="button" data-workspace="assistant" onclick="App.missionSetWorkspace('assistant')">✦ <span>AI 助手</span></button>
         </nav>
         <button id="btnReadRadiationData" class="mission-read-data" type="button" title="读取本地辐射源数据" aria-label="读取数据" aria-controls="radiationReadPanel" aria-expanded="false" onclick="App.toggleRadiationReadPanel()">▤ <span>读取数据</span></button>
+        <button id="btnPriorityTargetManager" class="mission-read-data" type="button" title="管理当前文件的重点目标" aria-label="重点目标库管理" aria-controls="priorityTargetManagerPanel" aria-expanded="false" onclick="App.togglePriorityTargetManager()">★ <span>重点目标库</span></button>
         <div class="mission-header-status"><span class="live-dot"></span><span>实时态势</span></div>
     </header>
 
     <section id="radiationReadPanel" class="radiation-read-panel" hidden aria-label="读取本地辐射源数据">
         <div class="radiation-read-head"><strong>读取辐射源数据</strong><button type="button" title="关闭" onclick="App.toggleRadiationReadPanel(false)">×</button></div>
         <div class="radiation-read-actions">
-            <button type="button" onclick="document.getElementById('radiationFileInput').click()">选择本地文件</button>
+            <button type="button" onclick="App.importRadiationFile()">选择本地文件</button>
             <button type="button" onclick="App.restoreServerRadiationData()">加载项目样例</button>
-            <input id="radiationFileInput" type="file" accept=".bin,.dat,application/octet-stream" hidden onchange="App.importRadiationFile(event)" />
         </div>
         <p id="radiationFileName" class="radiation-file-name">请选择 RadiationSourceDesc 二进制文件</p>
-        <p id="radiationReadStatus" role="status">按辐射源编号分类；文件仅在本机分块读取。</p>
+        <p id="radiationReadStatus" role="status">Qt 后端读取并保存本机辐射源文件；页面只展示返回的分组与点位。</p>
         <progress id="radiationReadProgress" max="100" value="0" hidden></progress>
         <div id="radiationReadSummary" class="radiation-read-summary" hidden></div>
         <div id="radiationVisibilitySummary" class="radiation-visibility-summary" hidden></div>
+        <button type="button" class="radiation-target-list-toggle" onclick="App.showPriorityTargets()">查看重点目标库</button>
+        <div id="radiationTargetList" class="radiation-target-list" hidden></div>
         <div id="radiationSourceGroups" class="radiation-source-groups" aria-label="辐射源分类"></div>
+    </section>
+
+    <!-- 当前文件的重点目标由 Qt 后端联查数据库；此面板只展示和提交编辑字段。 -->
+    <section id="priorityTargetManagerPanel" class="priority-target-manager-panel" hidden aria-label="重点目标库管理">
+        <div class="priority-target-manager-head"><strong>重点目标库管理</strong><button type="button" title="关闭" aria-label="关闭重点目标库管理" onclick="App.togglePriorityTargetManager(false)">×</button></div>
+        <p id="priorityTargetManagerFile" class="priority-target-manager-file">请先读取辐射源文件</p>
+        <div id="priorityTargetManagerList" class="priority-target-manager-list" aria-label="当前文件的重点目标"></div>
+        <form id="priorityTargetManagerForm" class="priority-target-manager-form" hidden onsubmit="App.savePriorityTargetEdit(event); return false;">
+            <div class="priority-target-manager-identity"><img id="priorityTargetManagerImage" alt="重点目标设备图片" hidden /><div><strong id="priorityTargetManagerTitle"></strong><small id="priorityTargetManagerMeta"></small></div></div>
+            <p class="priority-target-manager-hint">设备类型来自人工复核；如需修改类型，请在辐射源详情中保存新的人工结论。</p>
+            <label>目标名称<input id="priorityTargetManagerName" type="text" maxlength="120" required /></label>
+            <label>关注级别<select id="priorityTargetManagerPriority"><option value="high">高</option><option value="medium">中</option><option value="low">低</option></select></label>
+            <label>备注<textarea id="priorityTargetManagerNotes" maxlength="2000" rows="3"></textarea></label>
+            <label>修改人<input id="priorityTargetManagerEditor" type="text" maxlength="80" required /></label>
+            <label>修改原因<textarea id="priorityTargetManagerReason" maxlength="2000" rows="2" required></textarea></label>
+            <button id="priorityTargetManagerSave" type="submit">保存修改</button>
+        </form>
+        <p id="priorityTargetManagerStatus" class="priority-target-manager-status" role="status">仅显示当前文件已入库的重点目标。</p>
     </section>
 
     <!-- 选中列表组或地球点位时展示数据库候选图片和当前文件中的辐射源参数。 -->
@@ -67,6 +87,32 @@
             <div id="radiationDetailType" class="radiation-detail-type">等待选择辐射源</div>
             <div id="radiationDetailBadge" class="radiation-detail-badge">未匹配</div>
             <dl id="radiationDetailFields" class="radiation-detail-fields"></dl>
+            <div class="radiation-workflow">
+                <h4>数据库候选</h4><div id="radiationDatabaseCandidate">未匹配</div>
+                <h4>AI 候选</h4><div id="radiationAiCandidates">尚未运行 AI 识别</div>
+                <small id="radiationAiModel"></small>
+                <button type="button" onclick="App.requestRadiationAi()">运行 AI 识别</button>
+                <h4>人工复核 · 版本 <span id="radiationReviewRevision">0</span></h4>
+                <div id="radiationReviewResult">尚未人工复核</div>
+                <select id="radiationReviewCategory" aria-label="人工确认设备类型">
+                    <option value="aircraft">飞机</option><option value="ship">舰船</option>
+                    <option value="uav">无人机</option><option value="usv">无人水面艇</option>
+                    <option value="helicopter">直升机</option><option value="satellite">卫星</option>
+                    <option value="ground_radar">地面雷达</option><option value="unknown">未知</option>
+                </select>
+                <input id="radiationReviewer" type="text" maxlength="80" placeholder="复核人（手动填写）" />
+                <textarea id="radiationReviewReason" maxlength="2000" placeholder="复核依据或修改理由"></textarea>
+                <button type="button" onclick="App.submitRadiationReview()">保存人工结论</button>
+                <div id="radiationReviewHistory" class="radiation-review-history"></div>
+                <h4>重点目标</h4>
+                <input id="radiationTargetName" type="text" maxlength="120" placeholder="目标名称" />
+                <select id="radiationTargetPriority" aria-label="关注级别">
+                    <option value="high">高</option><option value="medium" selected>中</option><option value="low">低</option>
+                </select>
+                <textarea id="radiationTargetNotes" maxlength="2000" placeholder="目标备注"></textarea>
+                <button id="radiationTargetButton" type="button" disabled onclick="App.addPriorityTarget()">加入重点目标库</button>
+                <p id="radiationWorkflowStatus" role="status"></p>
+            </div>
         </div>
     </section>
 
@@ -222,10 +268,11 @@
     </div>
     <a id="worldMapAttribution" href="https://www.tianditu.gov.cn/" target="_blank" rel="noopener noreferrer" hidden>地名与境界 © 天地图</a>
 
-    <div id="missionTimeline" aria-label="实时态势时间轴">
-        <div class="timeline-top"><span id="missionClock">--:--:--</span><span class="timeline-live"><span class="live-dot"></span> 实时 UTC+8</span><span class="timeline-caption">卫星轨道 · 实时态势</span></div>
-        <div class="timeline-track"><span class="timeline-track-fill"></span><span class="timeline-track-dot"></span></div>
-        <div class="timeline-ticks"><span id="timelineStart">--:--</span><span></span><span id="timelineMiddle">--:--</span><span></span><span id="timelineEnd">--:--</span></div>
+    <div id="missionTimeline" aria-label="态势时间轴">
+        <div class="timeline-top"><span id="missionClock">--:--:--</span><span class="timeline-live"><span class="live-dot"></span><span id="timelineModeLabel">实时 UTC+8</span></span><span id="timelineCaption" class="timeline-caption">卫星轨道 · 实时态势</span></div>
+        <!-- 读取辐射源文件后，由 Qt 返回的全量 TOA 范围启用拖动；默认指向最晚时间。 -->
+        <div class="timeline-track"><span class="timeline-track-fill"></span><span class="timeline-track-dot"></span><input id="timelineScrubber" class="timeline-scrubber" type="range" min="0" max="1" value="1" step="1" aria-label="选择辐射源观测时间" disabled></div>
+        <div class="timeline-ticks"><span id="timelineStart">--:--</span><span id="timelineMiddle">--:--</span><span id="timelineEnd">--:--</span></div>
     </div>
 
     <div id="drawerPlot" class="right-drawer">
@@ -371,9 +418,11 @@
     <!-- 本机 tk 配置被 Git 忽略；未配置时仍可打开页面，并由“地”按钮录入。 -->
     <script src="/js/mapService.local.js"></script>
     <script src="/js/mapConfig.js?v=27"></script>
-    <script src="/js/radiationSources.js?v=13"></script>
-    <script src="/js/radiationFile.js?v=10"></script>
-    <script src="/js/worldLabels.js?v=3"></script>
+    <script src="/js/radiationSymbols.js?v=1"></script>
+    <script src="/js/radiationSources.js?v=17"></script>
+    <script src="/js/radiationFile.js?v=18"></script>
+    <script src="/js/priorityTargetManager.js?v=1"></script>
+    <script src="/js/worldLabels.js?v=4"></script>
     <script>
         var _prevModule = window.module;
         var _prevExports = window.exports;
@@ -398,6 +447,6 @@
     <script src="/js/websocket.js?v=17"></script>
     <script src="/js/app.js?v=13"></script>
     <script src="/js/aiChat.js?v=1"></script>
-    <script src="/js/missionShell.js?v=7"></script>
+    <script src="/js/missionShell.js?v=9"></script>
 </body>
 </html>

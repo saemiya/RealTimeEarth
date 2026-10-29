@@ -16,6 +16,9 @@ var App = window.App || {};
     var cachedTypeCount = -1;
     var satelliteRailOpen = false;
     var infoPanelOpen = false;
+    var fileTimelineStart = null;
+    var fileTimelineEnd = null;
+    var playbackFrame = null;
 
     function byId(id) { return document.getElementById(id); }
 
@@ -236,7 +239,48 @@ var App = window.App || {};
         return new Date(date.getTime() + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
     }
 
+    function updateFileTimeline() {
+        var slider = byId('timelineScrubber');
+        if (!slider || fileTimelineStart === null) return;
+        var span = fileTimelineEnd - fileTimelineStart;
+        var offset = Math.max(0, Math.min(span, Number(slider.value) || 0));
+        var selected = fileTimelineStart + offset;
+        var percentage = span > 0 ? offset / span * 100 : 100;
+        setText('missionClock', formatShanghai(new Date(selected * 1000)));
+        setText('timelineStart', formatShanghai(new Date(fileTimelineStart * 1000)).slice(0, 16));
+        setText('timelineMiddle', formatShanghai(new Date((fileTimelineStart + span / 2) * 1000)).slice(0, 16));
+        setText('timelineEnd', formatShanghai(new Date(fileTimelineEnd * 1000)).slice(0, 16));
+        var fill = document.querySelector('#missionTimeline .timeline-track-fill');
+        var dot = document.querySelector('#missionTimeline .timeline-track-dot');
+        if (fill) fill.style.width = percentage + '%';
+        if (dot) dot.style.left = percentage + '%';
+        if (playbackFrame !== null) cancelAnimationFrame(playbackFrame);
+        // 拖动时合并连续输入，避免对大量 Cesium 抽样点重复逐帧遍历。
+        playbackFrame = requestAnimationFrame(function () {
+            playbackFrame = null;
+            if (typeof App.setRadiationPlaybackTime === 'function') App.setRadiationPlaybackTime(selected);
+        });
+    }
+
+    App.setMissionTimelineRange = function (firstToa, lastToa) {
+        var start = Number(firstToa), end = Number(lastToa);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start) return;
+        fileTimelineStart = Math.floor(start);
+        fileTimelineEnd = Math.floor(end);
+        var slider = byId('timelineScrubber');
+        if (!slider) return;
+        var span = fileTimelineEnd - fileTimelineStart;
+        slider.max = String(Math.max(1, span));
+        slider.value = String(span);
+        slider.disabled = span === 0;
+        byId('missionTimeline').classList.add('file-mode');
+        setText('timelineModeLabel', '文件 UTC+8');
+        setText('timelineCaption', '辐射源军标 · 拖动回放');
+        updateFileTimeline();
+    };
+
     function tickClock() {
+        if (fileTimelineStart !== null) return;
         var now = new Date();
         setText('missionClock', formatShanghai(now));
         setText('timelineStart', formatShanghai(new Date(now.getTime() - 2 * 3600000)).slice(11, 16));
@@ -245,6 +289,8 @@ var App = window.App || {};
     }
 
     function install() {
+        var timelineScrubber = byId('timelineScrubber');
+        if (timelineScrubber) timelineScrubber.addEventListener('input', updateFileTimeline);
         var list = byId('satelliteListBody');
         if (list) {
             list.addEventListener('click', function (event) {

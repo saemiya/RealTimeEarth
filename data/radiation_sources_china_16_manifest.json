@@ -1,0 +1,823 @@
+{
+  "recordSize": 348,
+  "sourceCount": 16,
+  "totalRecords": 751,
+  "sha256": "553e26c5baa47e398d8e60855de76f2208be3b24db7708e0d2238d391d74eb7b",
+  "synthetic": true,
+  "trajectoryModel": "multi-waypoint Catmull-Rom curve, equal-distance samples",
+  "featureReference": "realtime_gis_map 1–16 演示特征",
+  "sources": [
+    {
+      "id": 1,
+      "deviceName": "空中预警机",
+      "deviceCategory": "aircraft",
+      "region": "河北",
+      "count": 51,
+      "startRecord": 0,
+      "sampleIntervalSeconds": 59,
+      "speedKmh": 650,
+      "routeDistanceKm": 535.37,
+      "waypoints": [
+        [
+          114.5,
+          39.7
+        ],
+        [
+          115.5,
+          39.2
+        ],
+        [
+          116.4,
+          39.8
+        ],
+        [
+          117.2,
+          39.0
+        ],
+        [
+          116.5,
+          38.3
+        ],
+        [
+          115.6,
+          38.9
+        ]
+      ],
+      "startTimeUtc": 1793246700,
+      "endTimeUtc": 1793249650,
+      "bounds": [
+        113,
+        37,
+        119,
+        41
+      ],
+      "startLon": 114.5,
+      "startLat": 39.7,
+      "endLon": 115.6,
+      "endLat": 38.9,
+      "metrics": {
+        "rfMHz": 900.0,
+        "pwNs": 500,
+        "priNs": 50000,
+        "doaAzDeg": 10.0,
+        "doaElDeg": 5.0
+      }
+    },
+    {
+      "id": 2,
+      "deviceName": "多用途战斗机",
+      "deviceCategory": "aircraft",
+      "region": "陕西",
+      "count": 45,
+      "startRecord": 51,
+      "sampleIntervalSeconds": 50,
+      "speedKmh": 700,
+      "routeDistanceKm": 425.18,
+      "waypoints": [
+        [
+          108.7,
+          34.0
+        ],
+        [
+          109.8,
+          34.4
+        ],
+        [
+          110.7,
+          33.9
+        ],
+        [
+          111.5,
+          34.5
+        ],
+        [
+          112.3,
+          33.8
+        ]
+      ],
+      "startTimeUtc": 1793247000,
+      "endTimeUtc": 1793249200,
+      "bounds": [
+        107,
+        32.5,
+        113,
+        35.5
+      ],
+      "startLon": 108.7,
+      "startLat": 34.0,
+      "endLon": 112.3,
+      "endLat": 33.8,
+      "metrics": {
+        "rfMHz": 1110.0,
+        "pwNs": 580,
+        "priNs": 58000,
+        "doaAzDeg": 20.0,
+        "doaElDeg": 6.0
+      }
+    },
+    {
+      "id": 3,
+      "deviceName": "海上巡逻机",
+      "deviceCategory": "aircraft",
+      "region": "渤海周边",
+      "count": 52,
+      "startRecord": 96,
+      "sampleIntervalSeconds": 52,
+      "speedKmh": 560,
+      "routeDistanceKm": 415.25,
+      "waypoints": [
+        [
+          119.1,
+          38.7
+        ],
+        [
+          118.3,
+          39.1
+        ],
+        [
+          119.0,
+          39.5
+        ],
+        [
+          119.9,
+          39.1
+        ],
+        [
+          119.4,
+          38.4
+        ],
+        [
+          118.7,
+          38.6
+        ]
+      ],
+      "startTimeUtc": 1793247300,
+      "endTimeUtc": 1793249952,
+      "bounds": [
+        116,
+        37.5,
+        120,
+        41
+      ],
+      "startLon": 119.1,
+      "startLat": 38.7,
+      "endLon": 118.7,
+      "endLat": 38.6,
+      "metrics": {
+        "rfMHz": 1320.0,
+        "pwNs": 660,
+        "priNs": 66000,
+        "doaAzDeg": 30.0,
+        "doaElDeg": 7.0
+      }
+    },
+    {
+      "id": 4,
+      "deviceName": "电子战飞机",
+      "deviceCategory": "aircraft",
+      "region": "四川",
+      "count": 46,
+      "startRecord": 148,
+      "sampleIntervalSeconds": 62,
+      "speedKmh": 620,
+      "routeDistanceKm": 483.01,
+      "waypoints": [
+        [
+          103.5,
+          30.5
+        ],
+        [
+          104.4,
+          31.2
+        ],
+        [
+          105.3,
+          30.6
+        ],
+        [
+          106.3,
+          31.3
+        ],
+        [
+          106.0,
+          30.2
+        ]
+      ],
+      "startTimeUtc": 1793247600,
+      "endTimeUtc": 1793250390,
+      "bounds": [
+        102,
+        29.5,
+        108,
+        32
+      ],
+      "startLon": 103.5,
+      "startLat": 30.5,
+      "endLon": 106.0,
+      "endLat": 30.2,
+      "metrics": {
+        "rfMHz": 1530.0,
+        "pwNs": 740,
+        "priNs": 74000,
+        "doaAzDeg": 40.0,
+        "doaElDeg": 8.0
+      }
+    },
+    {
+      "id": 5,
+      "deviceName": "舰载监视直升机",
+      "deviceCategory": "aircraft",
+      "region": "天津周边",
+      "count": 53,
+      "startRecord": 194,
+      "sampleIntervalSeconds": 71,
+      "speedKmh": 180,
+      "routeDistanceKm": 185.8,
+      "waypoints": [
+        [
+          117.7,
+          39.0
+        ],
+        [
+          118.1,
+          39.2
+        ],
+        [
+          118.4,
+          38.9
+        ],
+        [
+          118.0,
+          38.6
+        ],
+        [
+          117.6,
+          38.9
+        ]
+      ],
+      "startTimeUtc": 1793247900,
+      "endTimeUtc": 1793251592,
+      "bounds": [
+        116,
+        38,
+        120,
+        40
+      ],
+      "startLon": 117.7,
+      "startLat": 39.0,
+      "endLon": 117.6,
+      "endLat": 38.9,
+      "metrics": {
+        "rfMHz": 1740.0,
+        "pwNs": 820,
+        "priNs": 82000,
+        "doaAzDeg": 50.0,
+        "doaElDeg": 9.0
+      }
+    },
+    {
+      "id": 6,
+      "deviceName": "长航时无人机",
+      "deviceCategory": "uav",
+      "region": "新疆",
+      "count": 47,
+      "startRecord": 247,
+      "sampleIntervalSeconds": 159,
+      "speedKmh": 160,
+      "routeDistanceKm": 324.55,
+      "waypoints": [
+        [
+          86.0,
+          42.7
+        ],
+        [
+          87.0,
+          42.4
+        ],
+        [
+          87.5,
+          43.0
+        ],
+        [
+          88.0,
+          42.5
+        ],
+        [
+          87.2,
+          42.1
+        ]
+      ],
+      "startTimeUtc": 1793248200,
+      "endTimeUtc": 1793255514,
+      "bounds": [
+        84.5,
+        41,
+        89,
+        44
+      ],
+      "startLon": 86.0,
+      "startLat": 42.7,
+      "endLon": 87.2,
+      "endLat": 42.1,
+      "metrics": {
+        "rfMHz": 1950.0,
+        "pwNs": 900,
+        "priNs": 90000,
+        "doaAzDeg": 60.0,
+        "doaElDeg": 10.0
+      }
+    },
+    {
+      "id": 7,
+      "deviceName": "战术无人机",
+      "deviceCategory": "uav",
+      "region": "甘肃",
+      "count": 54,
+      "startRecord": 294,
+      "sampleIntervalSeconds": 149,
+      "speedKmh": 120,
+      "routeDistanceKm": 262.98,
+      "waypoints": [
+        [
+          103.7,
+          35.5
+        ],
+        [
+          104.3,
+          35.8
+        ],
+        [
+          104.8,
+          35.4
+        ],
+        [
+          104.2,
+          35.1
+        ],
+        [
+          103.7,
+          35.5
+        ]
+      ],
+      "startTimeUtc": 1793248500,
+      "endTimeUtc": 1793256397,
+      "bounds": [
+        102,
+        34,
+        106,
+        37
+      ],
+      "startLon": 103.7,
+      "startLat": 35.5,
+      "endLon": 103.7,
+      "endLat": 35.5,
+      "metrics": {
+        "rfMHz": 2160.0,
+        "pwNs": 980,
+        "priNs": 98000,
+        "doaAzDeg": 70.0,
+        "doaElDeg": 11.0
+      }
+    },
+    {
+      "id": 8,
+      "deviceName": "驱逐舰",
+      "deviceCategory": "vessel",
+      "region": "渤海",
+      "count": 48,
+      "startRecord": 348,
+      "sampleIntervalSeconds": 270,
+      "speedKmh": 28,
+      "routeDistanceKm": 98.6,
+      "waypoints": [
+        [
+          119.25,
+          38.45
+        ],
+        [
+          119.5,
+          38.55
+        ],
+        [
+          119.7,
+          38.45
+        ],
+        [
+          119.6,
+          38.25
+        ],
+        [
+          119.3,
+          38.3
+        ]
+      ],
+      "startTimeUtc": 1793248800,
+      "endTimeUtc": 1793261490,
+      "bounds": [
+        118,
+        37,
+        121,
+        40
+      ],
+      "startLon": 119.25,
+      "startLat": 38.45,
+      "endLon": 119.3,
+      "endLat": 38.3,
+      "metrics": {
+        "rfMHz": 2370.0,
+        "pwNs": 1060,
+        "priNs": 106000,
+        "doaAzDeg": 80.0,
+        "doaElDeg": 12.0
+      }
+    },
+    {
+      "id": 9,
+      "deviceName": "护卫舰",
+      "deviceCategory": "vessel",
+      "region": "渤海",
+      "count": 55,
+      "startRecord": 396,
+      "sampleIntervalSeconds": 287,
+      "speedKmh": 25,
+      "routeDistanceKm": 107.64,
+      "waypoints": [
+        [
+          119.85,
+          38.95
+        ],
+        [
+          119.7,
+          38.75
+        ],
+        [
+          119.45,
+          38.7
+        ],
+        [
+          119.3,
+          38.9
+        ],
+        [
+          119.55,
+          39.1
+        ]
+      ],
+      "startTimeUtc": 1793249100,
+      "endTimeUtc": 1793264598,
+      "bounds": [
+        118,
+        37,
+        121,
+        40
+      ],
+      "startLon": 119.85,
+      "startLat": 38.95,
+      "endLon": 119.55,
+      "endLat": 39.1,
+      "metrics": {
+        "rfMHz": 2580.0,
+        "pwNs": 1140,
+        "priNs": 114000,
+        "doaAzDeg": 90.0,
+        "doaElDeg": 13.0
+      }
+    },
+    {
+      "id": 10,
+      "deviceName": "海上巡逻艇",
+      "deviceCategory": "vessel",
+      "region": "渤海",
+      "count": 49,
+      "startRecord": 451,
+      "sampleIntervalSeconds": 360,
+      "speedKmh": 22,
+      "routeDistanceKm": 105.59,
+      "waypoints": [
+        [
+          119.5,
+          37.95
+        ],
+        [
+          119.7,
+          38.1
+        ],
+        [
+          119.8,
+          37.85
+        ],
+        [
+          119.55,
+          37.75
+        ],
+        [
+          119.35,
+          37.9
+        ]
+      ],
+      "startTimeUtc": 1793249400,
+      "endTimeUtc": 1793266680,
+      "bounds": [
+        118,
+        37,
+        121,
+        40
+      ],
+      "startLon": 119.5,
+      "startLat": 37.95,
+      "endLon": 119.35,
+      "endLat": 37.9,
+      "metrics": {
+        "rfMHz": 2790.0,
+        "pwNs": 1220,
+        "priNs": 122000,
+        "doaAzDeg": 100.0,
+        "doaElDeg": 14.0
+      }
+    },
+    {
+      "id": 11,
+      "deviceName": "无人水面艇",
+      "deviceCategory": "usv",
+      "region": "渤海",
+      "count": 56,
+      "startRecord": 500,
+      "sampleIntervalSeconds": 431,
+      "speedKmh": 12,
+      "routeDistanceKm": 78.98,
+      "waypoints": [
+        [
+          119.0,
+          38.2
+        ],
+        [
+          119.15,
+          38.3
+        ],
+        [
+          119.3,
+          38.2
+        ],
+        [
+          119.1,
+          38.1
+        ],
+        [
+          118.95,
+          38.25
+        ]
+      ],
+      "startTimeUtc": 1793249700,
+      "endTimeUtc": 1793273405,
+      "bounds": [
+        118,
+        37,
+        121,
+        40
+      ],
+      "startLon": 119.0,
+      "startLat": 38.2,
+      "endLon": 118.95,
+      "endLat": 38.25,
+      "metrics": {
+        "rfMHz": 3000.0,
+        "pwNs": 1300,
+        "priNs": 130000,
+        "doaAzDeg": 110.0,
+        "doaElDeg": 15.0
+      }
+    },
+    {
+      "id": 12,
+      "deviceName": "机动雷达车",
+      "deviceCategory": "ground_radar",
+      "region": "河南",
+      "count": 50,
+      "startRecord": 556,
+      "sampleIntervalSeconds": 321,
+      "speedKmh": 35,
+      "routeDistanceKm": 153.09,
+      "waypoints": [
+        [
+          112.5,
+          32.3
+        ],
+        [
+          112.8,
+          32.4
+        ],
+        [
+          113.0,
+          32.1
+        ],
+        [
+          112.75,
+          31.9
+        ],
+        [
+          112.4,
+          32.2
+        ]
+      ],
+      "startTimeUtc": 1793250000,
+      "endTimeUtc": 1793265729,
+      "bounds": [
+        111,
+        31,
+        114,
+        34
+      ],
+      "startLon": 112.5,
+      "startLat": 32.3,
+      "endLon": 112.4,
+      "endLat": 32.2,
+      "metrics": {
+        "rfMHz": 3210.0,
+        "pwNs": 1380,
+        "priNs": 138000,
+        "doaAzDeg": 120.0,
+        "doaElDeg": 16.0
+      }
+    },
+    {
+      "id": 13,
+      "deviceName": "固定雷达站",
+      "deviceCategory": "ground_radar",
+      "region": "河北",
+      "count": 24,
+      "startRecord": 606,
+      "sampleIntervalSeconds": 120,
+      "speedKmh": 0,
+      "routeDistanceKm": 0.0,
+      "waypoints": [
+        [
+          115.7,
+          39.0
+        ]
+      ],
+      "startTimeUtc": 1793250300,
+      "endTimeUtc": 1793253060,
+      "bounds": [
+        114,
+        38,
+        117,
+        40
+      ],
+      "startLon": 115.7,
+      "startLat": 39.0,
+      "endLon": 115.7,
+      "endLat": 39.0,
+      "metrics": {
+        "rfMHz": 3420.0,
+        "pwNs": 1460,
+        "priNs": 146000,
+        "doaAzDeg": 130.0,
+        "doaElDeg": 17.0
+      }
+    },
+    {
+      "id": 14,
+      "deviceName": "海岸雷达塔",
+      "deviceCategory": "ground_radar",
+      "region": "辽宁沿海",
+      "count": 24,
+      "startRecord": 630,
+      "sampleIntervalSeconds": 120,
+      "speedKmh": 0,
+      "routeDistanceKm": 0.0,
+      "waypoints": [
+        [
+          120.8,
+          39.0
+        ]
+      ],
+      "startTimeUtc": 1793250600,
+      "endTimeUtc": 1793253360,
+      "bounds": [
+        119,
+        38,
+        122,
+        40
+      ],
+      "startLon": 120.8,
+      "startLat": 39.0,
+      "endLon": 120.8,
+      "endLat": 39.0,
+      "metrics": {
+        "rfMHz": 3630.0,
+        "pwNs": 1540,
+        "priNs": 154000,
+        "doaAzDeg": 140.0,
+        "doaElDeg": 18.0
+      }
+    },
+    {
+      "id": 15,
+      "deviceName": "履带式雷达车",
+      "deviceCategory": "ground_radar",
+      "region": "陕西",
+      "count": 45,
+      "startRecord": 654,
+      "sampleIntervalSeconds": 384,
+      "speedKmh": 25,
+      "routeDistanceKm": 117.33,
+      "waypoints": [
+        [
+          106.9,
+          34.3
+        ],
+        [
+          107.15,
+          34.4
+        ],
+        [
+          107.3,
+          34.15
+        ],
+        [
+          107.1,
+          34.0
+        ],
+        [
+          106.85,
+          34.2
+        ]
+      ],
+      "startTimeUtc": 1793250900,
+      "endTimeUtc": 1793267796,
+      "bounds": [
+        105,
+        33,
+        108,
+        36
+      ],
+      "startLon": 106.9,
+      "startLat": 34.3,
+      "endLon": 106.85,
+      "endLat": 34.2,
+      "metrics": {
+        "rfMHz": 3840.0,
+        "pwNs": 1620,
+        "priNs": 162000,
+        "doaAzDeg": 150.0,
+        "doaElDeg": 19.0
+      }
+    },
+    {
+      "id": 16,
+      "deviceName": "通信与遥感卫星",
+      "deviceCategory": "satellite",
+      "region": "中国上空",
+      "count": 52,
+      "startRecord": 699,
+      "sampleIntervalSeconds": 5,
+      "speedKmh": 26000,
+      "routeDistanceKm": 1739.05,
+      "waypoints": [
+        [
+          99.0,
+          32.0
+        ],
+        [
+          103.0,
+          31.6
+        ],
+        [
+          107.0,
+          31.0
+        ],
+        [
+          111.0,
+          30.5
+        ],
+        [
+          115.0,
+          30.0
+        ],
+        [
+          117.0,
+          29.6
+        ]
+      ],
+      "startTimeUtc": 1793251200,
+      "endTimeUtc": 1793251455,
+      "bounds": [
+        98,
+        29,
+        119,
+        34
+      ],
+      "startLon": 99.0,
+      "startLat": 32.0,
+      "endLon": 117.0,
+      "endLat": 29.6,
+      "metrics": {
+        "rfMHz": 4050.0,
+        "pwNs": 1700,
+        "priNs": 170000,
+        "doaAzDeg": 160.0,
+        "doaElDeg": 20.0
+      }
+    }
+  ]
+}

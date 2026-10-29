@@ -1,77 +1,14 @@
 #ifndef REALTIMEGISMAPDATABASE_H
 #define REALTIMEGISMAPDATABASE_H
 
+#include "RealtimeGisMapTypes.h"
+#include "RadiationWorkflowTypes.h"
 #include <QByteArray>
+#include <QJsonObject>
+#include <QJsonArray>
 #include <QSqlDatabase>
 #include <QString>
 #include <QVector>
-
-/** 连接现有 realtime_gis_map 数据库所需的运行时配置；密码不保存在源码中。 */
-struct GisDatabaseConfig
-{
-    QString host = QStringLiteral("127.0.0.1");
-    quint16 port = 3306;
-    QString databaseName = QStringLiteral("realtime_gis_map");
-    QString userName;
-    QString password;
-    QString driver = QStringLiteral("QMYSQL");
-    QString odbcDriverName = QStringLiteral("MySQL ODBC 8.0 Unicode Driver");
-};
-
-/** 数据库中的设备图片；imageData 是 PNG/JPEG 等原始文件字节。 */
-struct GisDeviceImage
-{
-    quint16 imageId = 0;
-    QString deviceNameZh;
-    QString deviceCategory;
-    QString fileName;
-    QString mimeType;
-    QByteArray imageData;
-    QString sha256;
-};
-
-/** 辐射源特征范围。RF 用 MHz，PW/PRI 用 ns，DOA 用度。 */
-struct GisRadiationFeature
-{
-    quint16 profileId = 0;
-    quint16 sourceIndex = 0;
-    quint16 imageId = 0;
-    double rfMinMhz = 0;
-    double rfMaxMhz = 0;
-    quint64 pwMinNs = 0;
-    quint64 pwMaxNs = 0;
-    quint64 priMinNs = 0;
-    quint64 priMaxNs = 0;
-    double doaAzimuthCenterDeg = 0;
-    double doaAzimuthToleranceDeg = 0;
-    double doaElevationMinDeg = 0;
-    double doaElevationMaxDeg = 0;
-    quint32 observationCount = 0;
-    QString sourceFileSha256;
-    QString featureOrigin = QStringLiteral("synthetic_demo");
-    bool verified = false;
-};
-
-/** 待匹配的单次辐射源观测值；没有俯仰角时将 hasElevation 设为 false。 */
-struct GisRadiationObservation
-{
-    double rfMhz = 0;
-    quint64 pwNs = 0;
-    quint64 priNs = 0;
-    double doaAzimuthDeg = 0;
-    bool hasElevation = false;
-    double doaElevationDeg = 0;
-};
-
-/** 匹配结果只包含图片元数据，不会在普通查询中读取图片 BLOB。 */
-struct GisRadiationMatch
-{
-    GisRadiationFeature feature;
-    QString deviceNameZh;
-    QString deviceCategory;
-    QString imageFileName;
-    double rankingScore = 0;
-};
 
 /**
  * realtime_gis_map 的 Qt SQL 访问模块。
@@ -127,6 +64,32 @@ public:
     QVector<GisRadiationMatch> matchRadiation(const GisRadiationObservation &observation,
                                              int limit = 10, bool verifiedOnly = false,
                                              QString *error = nullptr) const;
+
+    /** Create workflow tables without changing the existing image/feature catalog. */
+    bool ensureWorkflowSchema(QString *error = nullptr);
+    /** Atomically save import, groups, trajectory summaries and DB candidates. */
+    bool saveImportBatch(RadiationImportBatch *batch, QString *error = nullptr);
+    /** Reuse saved observations and human conclusions for identical file bytes. */
+    bool restoreImportBatch(RadiationImportBatch *batch, bool *restored, QString *error = nullptr);
+    /** Append an AI suggestion with its model version and three ranked candidates. */
+    bool saveAiResult(qint64 observationId, const RadiationAiResult &result, QString *error = nullptr);
+    /** Append a human decision and update the effective type using revision control. */
+    bool saveReviewDecision(const RadiationReviewDecision &decision, int *newRevision,
+                            QString *error = nullptr);
+    /** Create one target and link its first reviewed observation atomically. */
+    bool createPriorityTarget(RadiationPriorityTarget *target, QString *error = nullptr);
+    /** Explicitly link another reviewed group to an existing same-type target. */
+    bool linkPriorityTarget(qint64 targetId, qint64 observationId, QString *error = nullptr);
+    /** Load DB, AI and human decisions for one observed group. */
+    QJsonObject groupWorkflow(qint64 observationId, QString *error = nullptr) const;
+    /** Return only aggregate numeric evidence for the selected group's AI request. */
+    QJsonObject groupAiInput(qint64 observationId, QString *error = nullptr) const;
+    /** Return the saved target register with the associated reviewed type. */
+    QJsonArray priorityTargets(QString *error = nullptr) const;
+    /** Join file batches, observations and targets to list targets linked to one file's bytes. */
+    QJsonArray priorityTargetsForFile(const QString &fileSha256, QString *error = nullptr) const;
+    /** Change target metadata only when linked to the opened file; append an edit audit row. */
+    bool updatePriorityTarget(const RadiationPriorityTargetEdit &edit, QString *error = nullptr);
 
 private:
     /** 检查连接状态，并将失败原因写入 error。 */
