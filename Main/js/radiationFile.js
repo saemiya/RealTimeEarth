@@ -33,6 +33,7 @@ var App = window.App || {};
         try {
             var result = await request(url);
             if (version !== importVersion) return;
+            App.toggleRadiationRawPanel(false);
             App.currentRadiationGroups = result.groups;
             App.currentRadiationBatchId = result.batchId;
             App.currentRadiationSha256 = result.sha256;
@@ -131,24 +132,37 @@ var App = window.App || {};
         el("radiationDetailFields").appendChild(content);
     }
 
+    function showDetailImage(imageId, imageName, emptyText) {
+        var image = el("radiationDetailImage"), empty = el("radiationDetailImageEmpty");
+        // 清除上一组的加载回调，避免快速切换分组时旧图片覆盖当前人工结论。
+        image.onload = null; image.onerror = null;
+        image.removeAttribute("src"); image.hidden = true; empty.hidden = false;
+        empty.textContent = emptyText || "该类别暂无数据库图片";
+        if (!imageId) return;
+        image.alt = (imageName || "已确认设备类型") + " · 数据库类别示意图";
+        image.onload = function () { image.hidden = false; empty.hidden = true; };
+        image.onerror = function () { image.hidden = true; empty.hidden = false;
+            empty.textContent = "数据库图片读取失败"; };
+        image.src = "/api/radiation/image?id=" + encodeURIComponent(imageId);
+    }
+
     function showDetail(group) {
         var panel = el("radiationDetailPanel");
-        if (!group) { panel.hidden = true; return; }
+        if (App.onRadiationRawGroupChanged) App.onRadiationRawGroupChanged(group || null);
+        if (!group) { panel.hidden = true; App.toggleRadiationRawPanel(false); return; }
         panel.hidden = false;
         el("radiationDetailTitle").textContent = group.name || "辐射源 " + group.id;
         el("radiationDetailType").textContent = group.reviewCategory ? "人工确认：" + typeName(group.reviewCategory) : group.classification ?
             group.classification.deviceNameZh + " · " + typeName(group.classification.deviceCategory) : "设备类型未确定";
         el("radiationDetailBadge").textContent = group.reviewCategory ? "人工结论 · 版本 " + group.reviewRevision : group.classification ?
             (group.classification.verified ? "已核实数据库特征" : "数据库候选 · 需人工复核") : "数据库未匹配";
-        var image = el("radiationDetailImage"), empty = el("radiationDetailImageEmpty");
-        image.removeAttribute("src"); image.hidden = true; empty.hidden = false;
-        empty.textContent = "暂无匹配图片";
-        if (group.classification && group.classification.imageId &&
-            (!group.reviewCategory || group.reviewCategory === group.classification.deviceCategory)) {
-            image.onload = function () { image.hidden = false; empty.hidden = true; };
-            image.onerror = function () { empty.textContent = "数据库图片读取失败"; };
-            image.src = "/api/radiation/image?id=" + encodeURIComponent(group.classification.imageId);
-        }
+        var candidate = group.classification;
+        var sameCandidateType = candidate && (!group.reviewCategory ||
+            group.reviewCategory === candidate.deviceCategory ||
+            group.reviewCategory === "ship" && candidate.deviceCategory === "vessel");
+        showDetailImage(group.effectiveImageId || (sameCandidateType && candidate.imageId),
+            group.effectiveImageName || (sameCandidateType && candidate.deviceNameZh),
+            group.reviewCategory ? "正在查询人工确认类型的数据库图片…" : "暂无匹配图片");
         el("radiationDetailFields").textContent = "";
         addField("导入批次", group.batchId || App.currentRadiationBatchId);
         addField("观测组 ID", group.observationId);
@@ -171,20 +185,18 @@ var App = window.App || {};
     function renderWorkflow(group, workflow) {
         group.workflow = workflow;
         group.reviewCategory = workflow.reviewCategory || "";
+        group.effectiveImageId = workflow.effectiveImageId || 0;
+        group.effectiveImageName = workflow.effectiveImageName || "";
         // 人工复核优先于数据库候选，军标类别随最终结论即时更新。
         if (App.setRadiationSourceCategory) App.setRadiationSourceCategory(group.id,
             group.reviewCategory || (group.classification && group.classification.deviceCategory) || "unknown");
         group.reviewRevision = workflow.reviewRevision || 0;
         group.targetId = workflow.targetId || 0;
+        showDetailImage(group.effectiveImageId, group.effectiveImageName,
+            group.reviewCategory ? "人工确认类型暂无数据库图片" : "暂无匹配图片");
         if (workflow.reviewCategory) {
             el("radiationDetailType").textContent = "人工确认：" + typeName(workflow.reviewCategory);
             el("radiationDetailBadge").textContent = "人工结论 · 版本 " + workflow.reviewRevision;
-            if (!group.classification || workflow.reviewCategory !== group.classification.deviceCategory) {
-                el("radiationDetailImage").removeAttribute("src");
-                el("radiationDetailImage").hidden = true;
-                el("radiationDetailImageEmpty").hidden = false;
-                el("radiationDetailImageEmpty").textContent = "人工类型已修改，原候选图片不再适用";
-            }
         }
         el("radiationDatabaseCandidate").textContent = workflow.databaseCategory ?
             typeName(workflow.databaseCategory) + " · 特征 #" + workflow.profileId : "未匹配";
@@ -214,8 +226,11 @@ var App = window.App || {};
         el("radiationTargetButton").disabled = !workflow.reviewCategory || Boolean(workflow.targetId);
         detailStatus(workflow.targetId ? "已加入重点目标库：#" + workflow.targetId : "");
         var row = el("radiationSourceGroups").querySelector('[data-source-id="' + group.id + '"] .radiation-group-classification');
-        if (row && workflow.reviewCategory) row.textContent = "人工结论：" + typeName(workflow.reviewCategory) +
-            (workflow.targetId ? " · 重点目标 #" + workflow.targetId : "");
+        if (row) {
+            row.classList.toggle("unmatched", !workflow.reviewCategory && !workflow.databaseCategory);
+            if (workflow.reviewCategory) row.textContent = "人工结论：" + typeName(workflow.reviewCategory) +
+                (workflow.targetId ? " · 重点目标 #" + workflow.targetId : "");
+        }
     }
 
     App.onRadiationSelectionChanged = async function (selectedId) {
@@ -259,7 +274,10 @@ var App = window.App || {};
         el("btnReadRadiationData").classList.toggle("active", open);
         el("btnReadRadiationData").setAttribute("aria-expanded", String(open));
     };
-    App.closeRadiationDetail = function () { el("radiationDetailPanel").hidden = true; };
+    App.closeRadiationDetail = function () {
+        el("radiationDetailPanel").hidden = true;
+        App.toggleRadiationRawPanel(false);
+    };
 
     function selectedGroup() {
         var id = App.getRadiationLayerState().selectedSourceId;

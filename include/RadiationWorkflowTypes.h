@@ -2,6 +2,7 @@
 #define RADIATION_WORKFLOW_TYPES_H
 
 #include "RealtimeGisMapTypes.h"
+#include <QDateTime>
 #include <QJsonArray>
 #include <QString>
 #include <QVector>
@@ -41,6 +42,8 @@ struct RadiationObservedGroup {
     RadiationSignalStatistics statistics;
     QVector<GisRadiationObservation> matchObservations;
     QVector<RadiationMapSample> samples;
+    /** One-based physical record numbers; kept only in the active Qt import for paged raw reads. */
+    QVector<quint64> recordNumbers;
     RadiationMapSample firstLocatedSample;
     RadiationMapSample lastLocatedSample;
     bool hasLocatedTimeEndpoints = false;
@@ -60,12 +63,15 @@ struct RadiationObservedGroup {
     int testedObservations = 0;
 };
 
-/** Immutable metadata for one import, plus bounded display samples per group. */
+/** Import metadata, bounded map samples and an in-memory index of every valid file record. */
 struct RadiationImportBatch {
     qint64 batchId = 0;
     bool reused = false;
     QString fileName;
     QString fileSha256;
+    QString filePath;
+    qint64 fileSize = 0;
+    QDateTime fileLastModified;
     quint64 totalRecords = 0;
     quint64 invalidRecords = 0;
     QVector<RadiationObservedGroup> groups;

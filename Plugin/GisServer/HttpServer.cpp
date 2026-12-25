@@ -141,6 +141,7 @@ void HttpServer::handleRequest(QTcpSocket *socket, const QByteArray &data)
         path == QStringLiteral("/api/radiation/ai") ||
         path == QStringLiteral("/api/radiation/review") ||
         path == QStringLiteral("/api/radiation/workflow") ||
+        path == QStringLiteral("/api/radiation/raw") ||
         path == QStringLiteral("/api/radiation/targets") ||
         path == QStringLiteral("/api/radiation/targets/update");
     const bool linkPath = path == QStringLiteral("/api/radiation/targets/link");
@@ -226,6 +227,10 @@ void HttpServer::handleRequest(QTcpSocket *socket, const QByteArray &data)
     else if (path == "/api/radiation/workflow" && method == "GET")
     {
         handleRadiationWorkflow(socket, queryString);
+    }
+    else if (path == "/api/radiation/raw" && method == "GET")
+    {
+        handleRadiationRawPage(socket, queryString);
     }
     else if (path == "/api/radiation/review" && method == "POST")
     {

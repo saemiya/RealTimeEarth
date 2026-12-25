@@ -104,6 +104,10 @@ private:
     /** 将 SQL 查询行转换为特征结构，列顺序由实现中的 SELECT 固定。 */
     static GisRadiationFeature featureFromQuery(const class QSqlQuery &query);
 
+    /** 按人工确认类别查找数据库示意图；优先沿用同类别的原候选图片。 */
+    bool imageForCategory(const QString &category, quint16 preferredImageId,
+                          quint16 *imageId, QString *deviceName, QString *error) const;
+
     QString m_connectionName;
     QSqlDatabase m_database;
 };

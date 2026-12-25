@@ -10,6 +10,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QHash>
+#include "RadiationWorkflowTypes.h"
 
 class AiChatService;
 class RadiationAiClassifier;
@@ -49,6 +50,8 @@ private:
     void handleRadiationImage(QTcpSocket *socket, const QString &queryString);
     /** Open the native file chooser or import the bundled sample, then parse and save in a worker. */
     void handleRadiationImport(QTcpSocket *socket, bool bundledSample);
+    /** Read one page of original RadiationSourceDesc values from the active imported file. */
+    void handleRadiationRawPage(QTcpSocket *socket, const QString &queryString);
     /** Start AI classification for one saved group; save suggestions asynchronously. */
     void handleRadiationAi(QTcpSocket *socket, const QString &body);
     /** Read one group's DB/AI/human workflow state. */
@@ -73,6 +76,8 @@ private:
     QString m_staticRoot;
     QString m_radiationBinaryPath;
     QString m_radiationManifestPath;
+    RadiationImportBatch m_radiationRawBatch;
+    quint64 m_radiationImportSerial = 0;
     QByteArray m_ommCache;
     QHash<int, QJsonObject> *m_satelliteDb = nullptr;
     AiChatService *m_aiChatService = nullptr;

@@ -852,44 +852,6 @@ var App = window.App || {};
         }, 3500);
     };
 
-    // ── 面板拖动 ──
-    App.makeDraggable = function (panelId, headerSelector) {
-        var panel = document.getElementById(panelId);
-        if (!panel) return;
-        var header = panel.querySelector(headerSelector || ".sp-header,.detail-header");
-        if (!header) return;
-        header.style.cursor = "move";
-        header.style.userSelect = "none";
-
-        var offsetX = 0, offsetY = 0, dragging = false;
-
-        header.addEventListener("mousedown", function (e) {
-            if (e.target.tagName === "BUTTON") return; // 不拦截按钮点击
-            dragging = true;
-            var rect = panel.getBoundingClientRect();
-            offsetX = e.clientX - rect.left;
-            offsetY = e.clientY - rect.top;
-            panel.style.transition = "none";
-            e.preventDefault();
-        });
-
-        window.addEventListener("mousemove", function (e) {
-            if (!dragging) return;
-            panel.style.left = (e.clientX - offsetX) + "px";
-            panel.style.top = (e.clientY - offsetY) + "px";
-            panel.style.right = "auto";
-            panel.style.bottom = "auto";
-        });
-
-        window.addEventListener("mouseup", function () {
-            if (!dragging) return;
-            dragging = false;
-            panel.style.transition = "";
-        });
-    };
-
-    // 态势页面的类型、星座和详情面板固定在左右侧栏中。
-
     // ── 卫星运动开关 ──
     App.toggleSatMotionUI = function () {
         var btn = document.getElementById("btnToggleMotion");

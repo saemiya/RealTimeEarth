@@ -151,7 +151,8 @@ var App = window.App || {};
             var marker = sourceMarkers.get(id);
             if (!marker) return;
             var position = trackPositionAtTime(track, displayedToa);
-            marker.show = sourceVisibility.get(id) === true && position !== null;
+            // 仅当前选中且开启显示的辐射源，在时间轴对应位置绘制军标。
+            marker.show = selectedSourceId === id && sourceVisibility.get(id) === true && position !== null;
             if (position) marker.position = position;
         });
         if (viewer) viewer.scene.requestRender();
@@ -211,7 +212,10 @@ var App = window.App || {};
     function clearSelection() {
         if (selectedSourceId !== null) restorePointAppearance(selectedSourceId);
         var marker = sourceMarkers.get(selectedSourceId);
-        if (marker) marker.scale = markerScale;
+        if (marker) {
+            marker.scale = markerScale;
+            marker.show = false;
+        }
         selectedSourceId = null;
         removeSelectedLine();
         if (App.onRadiationSelectionChanged) App.onRadiationSelectionChanged(null);

@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css" />
     <!-- 先加载原有控件样式，再加载卫星态势主题覆盖层。 -->
     <link rel="stylesheet" href="/css/main.css?v=25" />
-    <link rel="stylesheet" href="/css/mission-shell.css?v=31" />
+    <link rel="stylesheet" href="/css/mission-shell.css?v=36" />
 </head>
 <body>
     <div id="cesiumContainer"></div>
@@ -88,6 +88,7 @@
             <div id="radiationDetailBadge" class="radiation-detail-badge">未匹配</div>
             <dl id="radiationDetailFields" class="radiation-detail-fields"></dl>
             <div class="radiation-workflow">
+                <button id="radiationRawToggle" class="radiation-raw-toggle" type="button" aria-controls="radiationRawPanel" aria-expanded="false" onclick="App.toggleRadiationRawPanel()">查看原始信息</button>
                 <h4>数据库候选</h4><div id="radiationDatabaseCandidate">未匹配</div>
                 <h4>AI 候选</h4><div id="radiationAiCandidates">尚未运行 AI 识别</div>
                 <small id="radiationAiModel"></small>
@@ -113,6 +114,26 @@
                 <button id="radiationTargetButton" type="button" disabled onclick="App.addPriorityTarget()">加入重点目标库</button>
                 <p id="radiationWorkflowStatus" role="status"></p>
             </div>
+        </div>
+    </section>
+
+    <!-- 原始描述字由 Qt 解码；前端只展示当前辐射源组的记录，不重新解析二进制文件。 -->
+    <section id="radiationRawPanel" class="radiation-raw-panel" hidden aria-label="辐射源原始信息">
+        <div class="radiation-raw-head"><strong id="radiationRawTitle">辐射源原始信息</strong><button type="button" title="关闭原始信息" aria-label="关闭原始信息" onclick="App.toggleRadiationRawPanel(false)">×</button></div>
+        <div class="radiation-raw-toolbar">
+            <label for="radiationRawPageSize">每页最多</label>
+            <input id="radiationRawPageSize" type="number" min="1" max="200" step="1" value="30" aria-label="每页最大记录数，1 到 200" />
+            <span>条</span><button id="radiationRawApplySize" type="button">应用</button>
+        </div>
+        <p id="radiationRawSummary" class="radiation-raw-summary"></p>
+        <div id="radiationRawBody" class="radiation-raw-body" role="region" aria-label="原始记录表格" tabindex="0"></div>
+        <div class="radiation-raw-pager">
+            <button id="radiationRawFirst" type="button" aria-label="第一页">首页</button>
+            <button id="radiationRawPrev" type="button" aria-label="上一页">上一页</button>
+            <label for="radiationRawPageInput">第</label><input id="radiationRawPageInput" type="number" min="1" step="1" value="1" aria-label="页码" /><span id="radiationRawPageCount">/ 1 页</span>
+            <button id="radiationRawGo" type="button">跳转</button>
+            <button id="radiationRawNext" type="button" aria-label="下一页">下一页</button>
+            <button id="radiationRawLast" type="button" aria-label="最后一页">末页</button>
         </div>
     </section>
 
@@ -418,9 +439,10 @@
     <!-- 本机 tk 配置被 Git 忽略；未配置时仍可打开页面，并由“地”按钮录入。 -->
     <script src="/js/mapService.local.js"></script>
     <script src="/js/mapConfig.js?v=27"></script>
-    <script src="/js/radiationSymbols.js?v=1"></script>
-    <script src="/js/radiationSources.js?v=17"></script>
-    <script src="/js/radiationFile.js?v=18"></script>
+    <script src="/js/radiationSymbols.js?v=2"></script>
+    <script src="/js/radiationSources.js?v=18"></script>
+    <script src="/js/radiationFile.js?v=21"></script>
+    <script src="/js/radiationRaw.js?v=1"></script>
     <script src="/js/priorityTargetManager.js?v=1"></script>
     <script src="/js/worldLabels.js?v=4"></script>
     <script>
@@ -445,8 +467,9 @@
     <script src="/js/ommImporter.js?v=2"></script>
     <script src="/js/keepTrackRealtime.js?v=1"></script>
     <script src="/js/websocket.js?v=17"></script>
-    <script src="/js/app.js?v=13"></script>
+    <script src="/js/app.js?v=14"></script>
     <script src="/js/aiChat.js?v=1"></script>
     <script src="/js/missionShell.js?v=9"></script>
+    <script src="/js/panelDrag.js?v=2"></script>
 </body>
 </html>

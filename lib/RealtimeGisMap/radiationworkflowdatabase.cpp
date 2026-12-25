@@ -254,6 +254,34 @@ bool RealtimeGisMapDatabase::saveAiResult(qint64 observationId, const RadiationA
     return true;
 }
 
+bool RealtimeGisMapDatabase::imageForCategory(const QString &category, quint16 preferredImageId,
+                                               quint16 *imageId, QString *deviceName, QString *error) const {
+    if (imageId) *imageId = 0;
+    if (deviceName) deviceName->clear();
+    if (!requireOpen(error)) return false;
+    if (category.isEmpty() || category == QStringLiteral("unknown")) return true;
+    // 旧图片目录将舰船记作 vessel、直升机记作 aircraft；复核类别使用 ship/helicopter。
+    const QString storedCategory = category == QStringLiteral("ship") ? QStringLiteral("vessel") : category;
+    QSqlQuery query(m_database);
+    if (category == QStringLiteral("helicopter")) {
+        query.prepare(QStringLiteral("SELECT image_id,device_name_zh FROM radiation_source_device_images "
+            "WHERE device_category='helicopter' OR (device_category='aircraft' "
+            "AND (device_name_zh LIKE '%直升机%' OR image_file_name LIKE '%helicopter%')) "
+            "ORDER BY CASE WHEN image_id=? THEN 0 ELSE 1 END,image_id LIMIT 1"));
+    } else {
+        query.prepare(QStringLiteral("SELECT image_id,device_name_zh FROM radiation_source_device_images "
+            "WHERE device_category=? ORDER BY CASE WHEN image_id=? THEN 0 ELSE 1 END,image_id LIMIT 1"));
+        query.addBindValue(storedCategory);
+    }
+    query.addBindValue(preferredImageId);
+    if (!query.exec()) return failure(error, sqlError(query));
+    if (query.next()) {
+        if (imageId) *imageId = quint16(query.value(0).toUInt());
+        if (deviceName) *deviceName = query.value(1).toString();
+    }
+    return true;
+}
+
 bool RealtimeGisMapDatabase::saveReviewDecision(const RadiationReviewDecision &decision,
                                                  int *newRevision, QString *error) {
     if (error) error->clear();
@@ -263,31 +291,47 @@ bool RealtimeGisMapDatabase::saveReviewDecision(const RadiationReviewDecision &d
         return failure(error, QStringLiteral("人工复核参数无效"));
     if (!m_database.transaction()) return failure(error, m_database.lastError().text());
     QSqlQuery query(m_database);
-    query.prepare(QStringLiteral("SELECT review_revision FROM observed_source_groups WHERE observation_id=? FOR UPDATE"));
+    query.prepare(QStringLiteral("SELECT review_revision,db_image_id FROM observed_source_groups WHERE observation_id=? FOR UPDATE"));
     query.addBindValue(decision.observationId);
     if (!query.exec() || !query.next()) { m_database.rollback(); return failure(error, QStringLiteral("观测组不存在")); }
     const int revision = query.value(0).toInt();
     if (revision != decision.expectedRevision) {
         m_database.rollback(); return failure(error, QStringLiteral("复核记录已被其他操作更新，请刷新后重试"));
     }
+    const quint16 preferredImageId = quint16(query.value(1).toUInt());
+    query.finish();
+    quint16 reviewedImageId = 0;
+    if (!imageForCategory(decision.category, preferredImageId,
+                          &reviewedImageId, nullptr, error)) { m_database.rollback(); return false; }
     // A singly linked target follows a corrected review; shared targets need a separate reassociation.
-    query.prepare(QStringLiteral("SELECT t.target_id,t.category FROM priority_target_observations o "
+    query.prepare(QStringLiteral("SELECT t.target_id,t.category,t.image_id FROM priority_target_observations o "
                                  "JOIN priority_targets t ON t.target_id=o.target_id "
                                  "WHERE o.observation_id=? FOR UPDATE"));
     query.addBindValue(decision.observationId);
     if (!query.exec()) { m_database.rollback(); return failure(error, sqlError(query)); }
-    if (query.next() && query.value(1).toString() != decision.category) {
+    if (query.next()) {
         const qint64 targetId = query.value(0).toLongLong();
-        query.prepare(QStringLiteral("SELECT COUNT(*) FROM priority_target_observations WHERE target_id=?"));
-        query.addBindValue(targetId);
-        if (!query.exec() || !query.next()) { m_database.rollback(); return failure(error, sqlError(query)); }
-        if (query.value(0).toInt() > 1) {
-            m_database.rollback();
-            return failure(error, QStringLiteral("该重点目标已关联多个观测组，需先调整目标关联后才能修改类型"));
+        const bool categoryChanged = query.value(1).toString() != decision.category;
+        const bool missingImage = query.value(2).isNull();
+        if (categoryChanged) {
+            query.prepare(QStringLiteral("SELECT COUNT(*) FROM priority_target_observations WHERE target_id=?"));
+            query.addBindValue(targetId);
+            if (!query.exec() || !query.next()) { m_database.rollback(); return failure(error, sqlError(query)); }
+            if (query.value(0).toInt() > 1) {
+                m_database.rollback();
+                return failure(error, QStringLiteral("该重点目标已关联多个观测组，需先调整目标关联后才能修改类型"));
+            }
+            query.prepare(QStringLiteral("UPDATE priority_targets SET category=?,image_id=? WHERE target_id=?"));
+            query.addBindValue(decision.category);
+            query.addBindValue(reviewedImageId ? QVariant(reviewedImageId) : QVariant());
+            query.addBindValue(targetId);
+            if (!query.exec()) { m_database.rollback(); return failure(error, sqlError(query)); }
+        } else if (missingImage && reviewedImageId) {
+            // 给旧版本留下的空图片编号补齐同类型示意图，不改动已选定的目标图片。
+            query.prepare(QStringLiteral("UPDATE priority_targets SET image_id=? WHERE target_id=?"));
+            query.addBindValue(reviewedImageId); query.addBindValue(targetId);
+            if (!query.exec()) { m_database.rollback(); return failure(error, sqlError(query)); }
         }
-        query.prepare(QStringLiteral("UPDATE priority_targets SET category=?,image_id=NULL WHERE target_id=?"));
-        query.addBindValue(decision.category); query.addBindValue(targetId);
-        if (!query.exec()) { m_database.rollback(); return failure(error, sqlError(query)); }
     }
     query.prepare(QStringLiteral("INSERT INTO review_decisions("
         "observation_id,category,reviewer,reason,revision) VALUES(?,?,?,?,?)"));
@@ -318,12 +362,16 @@ bool RealtimeGisMapDatabase::createPriorityTarget(RadiationPriorityTarget *targe
         m_database.rollback(); return failure(error, QStringLiteral("须先完成人工复核"));
     }
     const QString category = query.value(0).toString();
-    // A changed human type must not inherit the illustration of a different DB candidate.
-    const QVariant imageId = category == query.value(1).toString() ? query.value(2) : QVariant();
+    const quint16 preferredImageId = quint16(query.value(2).toUInt());
+    query.finish();
+    quint16 reviewedImageId = 0;
+    if (!imageForCategory(category, preferredImageId,
+                          &reviewedImageId, nullptr, error)) { m_database.rollback(); return false; }
     query.prepare(QStringLiteral("INSERT INTO priority_targets(name,category,image_id,priority,notes,created_by) "
                                  "VALUES(?,?,?,?,?,?)"));
     query.addBindValue(target->name); query.addBindValue(category);
-    query.addBindValue(imageId); query.addBindValue(target->priority);
+    query.addBindValue(reviewedImageId ? QVariant(reviewedImageId) : QVariant());
+    query.addBindValue(target->priority);
     query.addBindValue(target->notes); query.addBindValue(target->createdBy);
     if (!query.exec()) { m_database.rollback(); return failure(error, sqlError(query)); }
     target->targetId = query.lastInsertId().toLongLong();
@@ -383,6 +431,15 @@ QJsonObject RealtimeGisMapDatabase::groupWorkflow(qint64 observationId, QString 
         result["reviewAt"] = query.value(9).toDateTime().toString(Qt::ISODate);
     }
     if (!query.value(10).isNull()) result["targetId"] = double(query.value(10).toLongLong());
+    query.finish();
+    quint16 effectiveImageId = 0;
+    QString effectiveImageName;
+    const QString effectiveCategory = result["reviewCategory"].toString().isEmpty() ?
+        result["databaseCategory"].toString() : result["reviewCategory"].toString();
+    if (!imageForCategory(effectiveCategory, quint16(result["imageId"].toInt()),
+                          &effectiveImageId, &effectiveImageName, error)) return QJsonObject();
+    result["effectiveImageId"] = int(effectiveImageId);
+    result["effectiveImageName"] = effectiveImageName;
     query.prepare(QStringLiteral("SELECT model_version,candidates_json,explanation,created_at "
         "FROM classification_results WHERE observation_id=? AND method='ai' ORDER BY result_id DESC LIMIT 1"));
     query.addBindValue(observationId);

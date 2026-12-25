@@ -17,6 +17,7 @@ namespace { QMutex radiationImportMutex; }
 
 void HttpServer::handleRadiationImport(QTcpSocket *socket, bool bundledSample)
 {
+    const quint64 serial = ++m_radiationImportSerial;
     const QString path = bundledSample ? m_radiationBinaryPath :
         QFileDialog::getOpenFileName(QApplication::activeWindow(), QStringLiteral("选择 RadiationSourceDesc 文件"),
                                      QString(), QStringLiteral("辐射源文件 (*.bin *.dat);;所有文件 (*)"));
@@ -32,7 +33,7 @@ void HttpServer::handleRadiationImport(QTcpSocket *socket, bool bundledSample)
     const GisDatabaseConfig config = radiationDatabaseConfig();
     auto *watcher = new QFutureWatcher<RadiationImportOutcome>(this);
     QPointer<QTcpSocket> guardedSocket(socket);
-    connect(watcher, &QFutureWatcher<RadiationImportOutcome>::finished, this, [this, watcher, guardedSocket]() {
+    connect(watcher, &QFutureWatcher<RadiationImportOutcome>::finished, this, [this, watcher, guardedSocket, serial]() {
         const RadiationImportOutcome outcome = watcher->result();
         watcher->deleteLater();
         if (!guardedSocket) return;
@@ -40,6 +41,7 @@ void HttpServer::handleRadiationImport(QTcpSocket *socket, bool bundledSample)
             sendResponse(guardedSocket, 503, {{"error", outcome.error}}, false);
             return;
         }
+        if (serial == m_radiationImportSerial) m_radiationRawBatch = outcome.batch;
         sendResponse(guardedSocket, 200, RadiationFileImporter::toJson(outcome.batch), false);
     });
     watcher->setFuture(QtConcurrent::run([path, config]() {
@@ -181,6 +183,41 @@ void HttpServer::handlePriorityTargets(QTcpSocket *socket, const QString &method
     }
     sendResponse(socket, 200, {{"targetId", double(target.targetId)},
                                {"observationId", double(target.observationId)}}, false);
+}
+
+void HttpServer::handleRadiationRawPage(QTcpSocket *socket, const QString &queryString)
+{
+    const QUrlQuery query(queryString);
+    bool sourceOk = false, pageOk = false, sizeOk = false, batchOk = false;
+    const int sourceId = query.queryItemValue(QStringLiteral("sourceId")).toInt(&sourceOk);
+    const int page = query.queryItemValue(QStringLiteral("page")).toInt(&pageOk);
+    const int pageSize = query.queryItemValue(QStringLiteral("pageSize")).toInt(&sizeOk);
+    const qint64 batchId = query.queryItemValue(QStringLiteral("batchId")).toLongLong(&batchOk);
+    const QString sha256 = query.queryItemValue(QStringLiteral("sha256"));
+    if (!sourceOk || sourceId < 1 || sourceId > 65535 || !pageOk || page < 1 ||
+        !sizeOk || pageSize < 1 || pageSize > 200 || !batchOk || batchId <= 0 || sha256.size() != 64) {
+        sendResponse(socket, 400, {{"error", QStringLiteral("原始记录查询参数无效")}}, false);
+        return;
+    }
+    if (m_radiationRawBatch.batchId != batchId || m_radiationRawBatch.fileSha256 != sha256) {
+        sendResponse(socket, 409, {{"error", QStringLiteral("当前打开的文件已改变，请重新读取辐射源文件")}}, false);
+        return;
+    }
+    const RadiationImportBatch batch = m_radiationRawBatch;
+    auto *watcher = new QFutureWatcher<QPair<QJsonObject, QString>>(this);
+    QPointer<QTcpSocket> guardedSocket(socket);
+    connect(watcher, &QFutureWatcher<QPair<QJsonObject, QString>>::finished, this,
+            [this, watcher, guardedSocket]() {
+        const auto result = watcher->result();
+        watcher->deleteLater();
+        if (guardedSocket) sendResponse(guardedSocket, result.second.isEmpty() ? 200 : 409,
+                                       result.second.isEmpty() ? result.first : QJsonObject{{"error", result.second}}, false);
+    });
+    watcher->setFuture(QtConcurrent::run([batch, sourceId, page, pageSize]() {
+        QString error;
+        const QJsonObject data = RadiationFileImporter::rawPage(batch, quint16(sourceId), page, pageSize, &error);
+        return qMakePair(data, error);
+    }));
 }
 
 void HttpServer::handlePriorityTargetUpdate(QTcpSocket *socket, const QString &body)

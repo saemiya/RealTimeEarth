@@ -96,8 +96,7 @@ var App = window.App || {};
         var canvas = document.createElement("canvas");
         canvas.width = 72; canvas.height = 72;
         var ctx = canvas.getContext("2d");
-        ctx.fillStyle = "rgba(10, 24, 37, 0.9)";
-        ctx.fillRect(5, 5, 62, 62);
+        // 画布保持透明，只绘制军标线条与文字，避免遮挡地球底图。
         ctx.strokeStyle = accent;
         ctx.lineWidth = 2;
         ctx.shadowColor = accent;
